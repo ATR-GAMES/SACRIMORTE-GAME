@@ -160,6 +160,31 @@ export function breath() {
   if (!ready() || !gate('breath', .8)) return;
   play([{ wave: 'noise', f: 4000, a: .1, d: .18, lp: [1400, 900], ...lo }, { wave: 'noise', f: 4000, a: .12, d: .15, lp: [1000, 1300], vol: .8, at: .35, ...lo }], .2);
 }
+export function parry(kind = 'perfect', pan = 0) {
+  if (!ready()) return;
+  if (kind === 'raise') return play([{ wave: 'noise', f: 2200, slide: 1.8, a: .01, d: .09, hp: [900, 1800], ...lo }], .2, pan);
+  if (kind === 'perfect') return play([
+    ...[1046, 1568, 2093].map((f, i) => ({ wave: 'square', duty: .18, f, a: .002, s: .04, d: .28 - i * .03, vol: .45, at: i * .02, ...lo })),
+    { wave: 'noise', f: 9000, a: .001, d: .05, hp: [2600, 2600], vol: .6, ...lofi },
+    { wave: 'tri', f: 150, slide: -2.2, a: .001, d: .1, punch: .7, vol: .7, ...lofi },
+  ], .38, pan);
+  play([
+    { wave: 'tri', f: 130, slide: -2.5, a: .001, d: .1, punch: .6, vol: .75, ...lofi },
+    { wave: 'noise', f: 1400, a: .002, d: .08, lp: [1400, 400], vol: .5, ...lofi },
+  ], .35, pan);
+}
+export function shove(hit = false, pan = 0) {
+  if (!ready()) return;
+  if (hit) return play([
+    { wave: 'tri', f: 120, slide: -2.5, a: .001, d: .12, punch: .7, vol: .8, ...lofi },
+    { wave: 'noise', f: 1100, a: .002, d: .09, lp: [1100, 350], vol: .55, ...lofi },
+  ], .38, pan);
+  play([{ wave: 'noise', f: 1800, slide: 1.5, a: .01, d: .08, lp: [800, 1800], ...lo }], .22, pan);
+}
+export function heal(pan = 0) {
+  if (!ready()) return;
+  play([523, 659, 784].map((f, i) => ({ wave: i ? 'tri' : 'square', duty: .2, f, a: .005, s: .05, d: .22, vol: .45, at: i * .05, ...lo })), .22, pan);
+}
 // The crucifix raised: a bright, rising shimmer.
 let crossWas = false;
 export function crossOn(on) {

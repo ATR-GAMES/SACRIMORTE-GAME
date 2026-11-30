@@ -2,9 +2,9 @@
 // the choirboy, the man nailed to his cross); his own come with him (the acolyte, the flagellant, the black bishop,
 // the goat, the imp). Each one: a look for fig.js, and idle / walk / atk / hurt / death in all eight facings.
 // Attack frame 3 is the hit.
-import { P_, mixP, gait } from './priest.js?v=7b25778';
-import { hash } from './raster.js?v=7b25778';
-import { bakeFig, bakeFigBox } from './fig.js?v=7b25778';
+import { P_, mixP, gait } from './priest.js?v=323f798';
+import { hash } from './raster.js?v=323f798';
+import { bakeFig, bakeFigBox } from './fig.js?v=323f798';
 
 const { sin, cos, abs, max, min, PI } = Math, TAU = PI * 2;
 const jit = (i, k, a) => (hash(i * 7 + k * 13, k * 5 + 3) - .5) * 2 * (a || 0);
@@ -473,38 +473,215 @@ export const ENEMIES = {};
 // ---------------------------------------------------------------- the faithful (the night begins with them at prayer)
 // Looks without the possession; each turns into its possessed kind. sit: sitting in a pew, hands joined; stand: up,
 // shaking, as the curse takes them.
-const SIT = (o = {}) => P_({ pel: [-2.4, 0, 15.5], lean: .16, head: [.3, 0, 0], footL: [6.6, .5, 2.6, 0], footR: [6.4, -.2, 2.6, 0],
+const SIT = (o = {}) => P_({ pel: [-1.4, 0, 17.2], lean: .16, head: [.3, 0, 0], footL: [6.6, .5, 2.6, 0], footR: [6.4, -.2, 2.6, 0],
   armL: [.35, -.34, 2.0], armR: [.35, -.34, 2.0], flare: 1.2, flareFwd: 1, ...o });
 export const FAITHFUL = [
   { into: 'poseido', look: { skin: 'flesh', top: 'linen', pants: 'trousers', feet: 'boot', hair: 'wild', hairKey: 'darkhair', eyes: 'white', stubble: 1 } },
   { into: 'poseida', look: { skin: 'flesh', top: 'habit', robe: { key: 'habit', len: .95 }, sleeve: 'habit', gear: 'veil', gearKey: 'darkhair', eyes: 'white', bw: .9 } },
   { into: 'poseido', look: { skin: 'flesh', top: 'apron', pants: 'trousers', feet: 'boot', hair: 'wild', hairKey: 'brownhair', eyes: 'white' } },
-  { into: 'poseida', look: { skin: 'flesh', top: 'redcass', robe: { key: 'redcass', len: .95 }, sleeve: 'redcass', gear: 'veil', gearKey: 'habit', eyes: 'white', bw: .9 } },
+  { into: 'poseida', look: { skin: 'flesh', top: 'habit', robe: { key: 'habit', len: .95 }, sleeve: 'habit', gear: 'veil', gearKey: 'linen', eyes: 'white', bw: .9 } },
 ];
 export const FAITHFUL_ANIMS = {
-  sit: { n: 2, fps: 1.5, pose: i => SIT({ head: [.3 + .05 * i, 0, 0] }) },
-  look: { n: 1, fps: 1, pose: () => SIT({ head: [-.25, 0, 0], lean: .05 }) },         // looking up at the window
-  // terrified: thrown back in the pew, arms up against what they see, shaking
-  fear: { n: 2, fps: 9, pose: i => SIT({ lean: -.25 + .04 * i, head: [-.4 + .05 * i, jit(i, 9, .2), jit(i, 8, .2)], armL: [1.7 + .1 * i, .55, 1.5], armR: [1.9 - .1 * i, .5, 1.4], jaw: .7 }) },
+  sit: { n: 12, fps: 5, pose: i => [
+    SIT({ head: [.28, 0, 0], lean: .15 }),
+    SIT({ head: [.26, 0, 0], lean: .15 }),
+    SIT({ head: [.14, 0, 0], lean: .14 }),
+    SIT({ head: [-.04, 0, 0], lean: .14, armL: [.42, -.3, 1.95], armR: [.45, -.28, 1.9] }), // looking toward the priest
+    SIT({ head: [-.06, 0, 0], lean: .14, armL: [.4, -.3, 1.95], armR: [.9, -.05, 1.7] }),
+    SIT({ head: [-.02, 0, 0], lean: .14, armL: [.4, -.3, 1.95], armR: [1.32, .12, 1.42] }), // sign of the cross: forehead
+    SIT({ head: [.06, 0, 0], lean: .14, armL: [.4, -.3, 1.95], armR: [.85, -.08, 1.8] }),  // chest
+    SIT({ head: [.1, -.04, 0], lean: .14, armL: [.4, -.3, 1.95], armR: [.88, -.28, 1.65] }), // left shoulder
+    SIT({ head: [.1, .04, 0], lean: .14, armL: [.4, -.3, 1.95], armR: [.88, .32, 1.62] }),  // right shoulder
+    SIT({ head: [.18, 0, 0], lean: .15, armL: [.38, -.32, 1.98], armR: [.52, -.25, 1.9] }),
+    SIT({ head: [.25, 0, 0], lean: .15 }),
+    SIT({ head: [.28, 0, 0], lean: .15 }),
+  ][i] },
+  look: { n: 6, fps: 6, pose: i => [
+    SIT({ head: [-.08, .08, 0], lean: .1 }),
+    SIT({ head: [-.22, .12, 0], lean: .06 }),
+    SIT({ head: [-.3, -.06, 0], lean: .04, armL: [.48, -.22, 1.88], armR: [.48, -.22, 1.88] }),
+    SIT({ head: [-.3, .08, 0], lean: .04, armL: [.52, -.18, 1.82], armR: [.54, -.18, 1.8] }),
+    SIT({ head: [-.32, .02, 0], lean: .03, armL: [.54, -.16, 1.8], armR: [.56, -.16, 1.78] }),
+    SIT({ head: [-.32, 0, 0], lean: .03 }),
+  ][i] },
+  // terrified: 4 distinct fall/collapse animations (0-3) + visibly animated terror loops (4-7)
+  fear0: { n: 8, fps: 6, pose: i => [
+    SIT({ lean: -.15, head: [-.4, 0, 0], armL: [1.3, .6, .7], armR: [1.4, .55, .8], jaw: .6 }),
+    SIT({ pel: [-2.8, 0, 14], lean: -.5, head: [-.5, .1, 0], armL: [1.6, .8, .5], armR: [1.7, .75, .5], footL: [7, .5, 4, .4], footR: [5, -.2, 3.5, .3], jaw: .8 }),
+    SIT({ pel: [-3.2, 0, 11.5], lean: -.78, head: [-.4, .12, 0], armL: [.8, .85, .35], armR: [1.0, .8, .4], footL: [8.5, .6, 5, .5], footR: [6, -.2, 4, .4], ground: true, jaw: .7 }),
+    SIT({ pel: [-3.5, 0, 9.5], lean: -.85, head: [-.3, .06, 0], armL: [-.5, .6, .25], armR: [.8, .35, 1.2], footL: [9.5, .7, 2.6, 0], footR: [7, -.2, 3.2, .3], ground: true, jaw: .5 }),
+    SIT({ pel: [-3.5, 0, 9.5], lean: -.78, head: [-.32, -.24, -.06], armL: [-.95, .5, .2], armR: [1.45, .15, 1.3], footL: [9.5, .7, 2.6, 0], footR: [7, -.2, 3.2, .3], ground: true, jaw: .3 }),
+    SIT({ pel: [-3.5, 0, 10.2], lean: -.66, head: [-.24, .18, .06], armL: [-.95, .5, .2], armR: [1.95, .35, 1.75], footL: [9.5, .7, 2.6, 0], footR: [7, -.2, 3.2, .3], ground: true, jaw: .85 }),
+    SIT({ pel: [-3.5, 0, 9.8], lean: -.72, head: [-.3, .26, .08], armL: [-.95, .5, .2], armR: [1.7, .45, 1.55], footL: [9.5, .7, 2.6, 0], footR: [7, -.2, 3.2, .3], ground: true, jaw: .6 }),
+    SIT({ pel: [-3.5, 0, 9.4], lean: -.84, head: [-.38, -.16, -.04], armL: [-.95, .5, .2], armR: [1.3, .1, 1.15], footL: [9.5, .7, 2.6, 0], footR: [7, -.2, 3.2, .3], ground: true, jaw: .2 }),
+  ][i] },
+  fear1: { n: 8, fps: 6, pose: i => [
+    SIT({ lean: .05, head: [-.35, 0, 0], armL: [1.2, .4, 1.2], armR: [1.3, .4, 1.2], jaw: .6 }),
+    SIT({ pel: [-1.5, 0, 14], lean: .35, head: [.1, 0, 0], armL: [1.5, .3, 1.5], armR: [1.5, .3, 1.5], jaw: .7 }),
+    SIT({ pel: [-.5, 0, 11.8], lean: .6, head: [.42, .08, 0], armL: [1.65, .15, 1.65], armR: [1.65, .15, 1.65], footL: [5, .4, 2.6, 0], footR: [4.5, -.2, 2.6, 0], ground: true, jaw: .5 }),
+    SIT({ pel: [0, 0, 10.5], lean: .74, head: [.56, -.06, 0], armL: [1.7, .05, 1.7], armR: [1.7, .05, 1.7], footL: [4, .4, 2.6, 0], footR: [3.8, -.2, 2.6, 0], ground: true, jaw: .3 }),
+    SIT({ pel: [0, 0, 10.5], lean: .64, head: [.38, -.22, -.06], armL: [1.45, .15, 1.45], armR: [1.85, .1, 1.75], footL: [4, .4, 2.6, 0], footR: [3.8, -.2, 2.6, 0], ground: true, jaw: .2 }),
+    SIT({ pel: [0, 0, 11.2], lean: .8, head: [.62, .22, .06], armL: [1.85, .05, 1.8], armR: [1.5, .15, 1.5], footL: [4, .4, 2.6, 0], footR: [3.8, -.2, 2.6, 0], ground: true, jaw: .75 }),
+    SIT({ pel: [0, 0, 10.8], lean: .72, head: [.48, .26, .08], armL: [1.72, .12, 1.7], armR: [1.72, .12, 1.7], footL: [4, .4, 2.6, 0], footR: [3.8, -.2, 2.6, 0], ground: true, jaw: .4 }),
+    SIT({ pel: [0, 0, 10.3], lean: .6, head: [.34, -.14, -.04], armL: [1.55, .2, 1.5], armR: [1.8, .12, 1.7], footL: [4, .4, 2.6, 0], footR: [3.8, -.2, 2.6, 0], ground: true, jaw: .15 }),
+  ][i] },
+  fear2: { n: 8, fps: 6, pose: i => [
+    SIT({ lean: -.1, twist: .2, tilt: .15, head: [-.35, -.1, 0], armL: [1.4, .6, 1.0], armR: [1.1, .5, .8], jaw: .6 }),
+    SIT({ pel: [-1, 2, 13.5], lean: .25, twist: .35, tilt: .28, head: [-.2, -.15, 0], armL: [1.2, .5, .6], armR: [.8, .6, .4], footL: [5, .6, 3.5, .3], footR: [3, -.3, 2.6, 0], jaw: .7 }),
+    SIT({ pel: [0, 4, 11.5], lean: .48, twist: .45, tilt: .38, head: [-.1, -.2, 0], armL: [1.5, .4, .9], armR: [.5, .5, .2], footL: [4, .7, 2.6, 0], footR: [2, -.4, 2.6, 0], ground: true, jaw: .6 }),
+    SIT({ pel: [0, 5, 10.5], lean: .55, twist: .45, tilt: .38, head: [-.25, -.25, .1], armL: [1.65, .35, 1.1], armR: [.45, .5, .15], footL: [4, .7, 2.6, 0], footR: [2, -.4, 2.6, 0], ground: true, jaw: .5 }),
+    SIT({ pel: [0, 5, 10.5], lean: .44, twist: .38, tilt: .32, head: [-.36, -.32, .14], armL: [1.9, .45, 1.35], armR: [.45, .5, .15], footL: [4, .7, 2.6, 0], footR: [2, -.4, 2.6, 0], ground: true, jaw: .85 }),
+    SIT({ pel: [0, 5, 11.1], lean: .58, twist: .48, tilt: .42, head: [-.18, -.08, .04], armL: [1.35, .25, .85], armR: [.45, .5, .15], footL: [4, .7, 2.6, 0], footR: [2, -.4, 2.6, 0], ground: true, jaw: .35 }),
+    SIT({ pel: [0, 5, 10.8], lean: .52, twist: .44, tilt: .36, head: [-.3, .14, -.04], armL: [1.75, .4, 1.2], armR: [.45, .5, .15], footL: [4, .7, 2.6, 0], footR: [2, -.4, 2.6, 0], ground: true, jaw: .7 }),
+    SIT({ pel: [0, 5, 10.3], lean: .6, twist: .5, tilt: .4, head: [-.22, -.24, .1], armL: [1.45, .3, .95], armR: [.45, .5, .15], footL: [4, .7, 2.6, 0], footR: [2, -.4, 2.6, 0], ground: true, jaw: .25 }),
+  ][i] },
+  fear3: { n: 8, fps: 6, pose: i => [
+    SIT({ lean: -.05, tilt: -.18, twist: -.15, head: [-.3, .1, 0], armL: [1.5, .4, 1.4], armR: [1.5, .4, 1.4], jaw: .7 }),
+    SIT({ pel: [-1.5, -2, 13.5], lean: .2, tilt: -.32, twist: -.25, head: [.1, .15, -.1], armL: [1.8, .25, 1.7], armR: [1.8, .25, 1.7], jaw: .6 }),
+    SIT({ pel: [-1, -3, 11.5], lean: .42, tilt: -.42, twist: -.3, head: [.35, .1, -.15], armL: [1.9, .15, 1.85], armR: [1.9, .15, 1.85], footL: [4.5, .4, 2.6, 0], footR: [4, -.2, 2.6, 0], ground: true, jaw: .4 }),
+    SIT({ pel: [-1, -3.5, 11], lean: .5, tilt: -.42, twist: -.3, head: [.45, .06, -.15], armL: [1.95, .1, 1.9], armR: [1.95, .1, 1.9], footL: [4.5, .4, 2.6, 0], footR: [4, -.2, 2.6, 0], ground: true, jaw: .3 }),
+    SIT({ pel: [-1, -3.5, 11], lean: .42, tilt: -.34, twist: -.22, head: [.32, .24, -.08], armL: [1.72, .2, 1.65], armR: [2.05, .08, 1.95], footL: [4.5, .4, 2.6, 0], footR: [4, -.2, 2.6, 0], ground: true, jaw: .65 }),
+    SIT({ pel: [-1, -3.5, 11.5], lean: .58, tilt: -.48, twist: -.36, head: [.52, -.16, -.2], armL: [2.05, .08, 1.95], armR: [1.72, .2, 1.65], footL: [4.5, .4, 2.6, 0], footR: [4, -.2, 2.6, 0], ground: true, jaw: .2 }),
+    SIT({ pel: [-1, -3.5, 11.2], lean: .52, tilt: -.44, twist: -.32, head: [.44, -.22, -.16], armL: [1.95, .12, 1.88], armR: [1.95, .12, 1.88], footL: [4.5, .4, 2.6, 0], footR: [4, -.2, 2.6, 0], ground: true, jaw: .55 }),
+    SIT({ pel: [-1, -3.5, 10.8], lean: .44, tilt: -.36, twist: -.24, head: [.36, .18, -.1], armL: [1.8, .18, 1.75], armR: [1.98, .1, 1.92], footL: [4.5, .4, 2.6, 0], footR: [4, -.2, 2.6, 0], ground: true, jaw: .15 }),
+  ][i] },
   stand: { n: 4, fps: 10, pose: i => P_({ pel: [0, 0, 29.4], lean: .35 + .1 * (i & 1), head: [.4 + jit(i, 1, .3), jit(i, 2, .4), jit(i, 3, .5)],
     armL: [.3 + .4 * (i & 1), .5, .3], armR: [.5 - .3 * (i & 1), .5, .4], footL: [1, .5, 2.6, 0], footR: [-1, .4, 2.6, 0], jaw: .5 + .5 * (i & 1) }) },
 };
 export const bakeFaithful = (n, anim, f, k, possessed) => bakeFig(FAITHFUL_ANIMS[anim].pose(f), possessed ? { ...FAITHFUL[n].look, eyes: 'void', tears: 1, veins: 1 } : FAITHFUL[n].look, k);
 
 // ---------------------------------------------------------------- the demon who comes through the window
-// Tall and thin, ash-grey, long curving horns, torn wings, eyes like coals, a black robe in rags.
+// Tall, gaunt, hunched skull-faced archdemon: ember eyes, unhinged bloody jaw, exposed ribcage, long talons, bat wings.
 export const DEMON = {
-  box: [320, 340, 160, 300],                                                          // its sprite: width, height, the feet
-  look: { scale: 2.5, headKind: 'imp', headS: 1.12, skin: 'flesh', top: 'habit', robe: { key: 'habit', len: 1, torn: 1 }, sleeve: 'habit', feet: 'claw', claws: 1,
-    wings: 1.45, eyes: 'ember', bw: .78, armW: .8, legW: .8, horns: 'small' },
+  box: [500, 500, 250, 385],                                                          // its sprite: width, height, the feet
+  look: { scale: 2.55, hunch: 1, headKind: 'archdemon', headS: 1.34, skin: 'char', top: 'char', pants: 'char',
+    tatter: 1, legStyle: 'demon', sleeve: 'char', feet: 'claw', claws: 'long',
+    wings: 'archdemon', tail: 'archdemon', ribs: 1, spine: 1, shroud: 1, eyes: 'ember', bw: 1.08, armW: 1.05, legW: 1.05 },
   anims: {
-    hover: { n: 4, fps: 5, pose: i => P_({ pel: [0, 0, 30], lean: .05, head: [.05, 0, 0], armL: [.3, .55, .2], armR: [.3, .55, .2], footL: [.5, .4, 1, .6], footR: [-.5, .4, .5, .7],
-      flap: .2 + .8 * Math.abs(Math.sin(i / 4 * TAU)), flare: 1.2 }) },
-    curse: { n: 4, fps: 6, pose: i => P_({ pel: [0, 0, 30], lean: -.2, head: [-.35, 0, 0], armL: [2.8, .9, .3], armR: [2.8, .9, .3], footL: [1, .4, 2.6, 0], footR: [-1, .4, 2.6, 0],
-      flap: .9 + .1 * (i & 1), jaw: .5 + .5 * (i & 1), flare: 1.6 }) },
-    stand: { n: 2, fps: 2, pose: i => P_({ pel: [0, 0, 30], lean: .2, head: [.25, 0, 0], armL: [.4, .4, .6], armR: [.4, .4, .6], footL: [2, .4, 2.6, 0], footR: [-2, .4, 2.6, 0], flap: .55 + .05 * i, flare: 1 }) },
-    speak: { n: 2, fps: 4, pose: i => P_({ pel: [0, 0, 30], lean: .1, head: [.15, 0, 0], armL: [.6, .4, .8], armR: [1.4, .1, .9], footL: [1, .4, 2.6, 0], footR: [-1, .4, 2.6, 0],
-      flap: .4, jaw: i ? .7 : .1, flare: .9 }) },
+    swoop: { n: 8, fps: 9, loop: false, pose: i => {
+      const t = i / 7, fl = [.85, .55, .1, -.45, -.6, -.35, .15, .65][i], tb = 1.18 - .16 * t;
+      return P_({ pel: [0, 0, 28], tumble: tb, pivot: [0, 0, 14], lean: .42, tilt: .06 * Math.sin(t * TAU), twist: .08 * Math.cos(t * PI),
+        head: [-.85, 0, 0], armL: [1.95 - .15 * t, .55, .35], armR: [1.95 - .15 * t, .55, .35],
+        footL: [-8.5, .4, 6.0, 1.05], footR: [-9.5, .4, 7.5, 1.1],
+        flap: fl, wingSpread: 1.0, jaw: .35 + .45 * Math.sin(t * PI), tailPh: t * 3.5, dripPh: t, drag: 5.5, flare: 1.5 });
+    } },
+    land: { n: 10, fps: 7, loop: false, pose: i => [
+      P_({ pel: [0, 0, 28], tumble: .75, pivot: [0, 0, 14], lean: .42, head: [-.45, 0, 0], armL: [1.5, .5, .4], armR: [1.5, .5, .4], footL: [-4.5, .5, 4.5, .8], footR: [-5.5, .5, 5.5, .85], flap: .9, wingSpread: 1.0, jaw: .65, tailPh: 0, dripPh: 0, flare: 1.5 }),
+      P_({ pel: [0, 0, 26], tumble: .4, pivot: [0, 0, 14], lean: .52, head: [-.32, 0, 0], armL: [1.2, .45, .55], armR: [1.2, .45, .55], footL: [1.2, .6, 3.2, .4], footR: [-1.4, .6, 3.4, .45], flap: .92, wingSpread: .98, jaw: .55, tailPh: .5, dripPh: .1, flare: 1.45 }),
+      P_({ pel: [0, 0, 23], tumble: .15, pivot: [0, 0, 14], lean: .68, head: [-.22, 0, 0], armL: [.85, .4, .75], armR: [.85, .4, .75], footL: [3.2, .65, 2.8, 0], footR: [-2.6, .65, 2.8, 0], flap: .45, wingSpread: .94, jaw: .4, tailPh: 1.0, dripPh: .2, flare: 1.35 }),
+      P_({ pel: [0, 0, 20], lean: .78, head: [-.12, 0, 0], armL: [.55, .38, .95], armR: [.55, .38, .95], footL: [4.2, .75, 2.8, 0], footR: [-3.2, .75, 2.8, 0], flap: -.25, wingSpread: .9, jaw: .25, tailPh: 1.4, dripPh: .3, flare: 1.2 }),
+      P_({ pel: [0, 0, 22], lean: .72, tilt: .04, head: [-.24, .06, 0], armL: [.7, .52, 1.2], armR: [.7, .52, 1.2], footL: [3.6, .65, 2.8, 0], footR: [-2.6, .65, 2.8, 0], flap: .08, wingSpread: .7, jaw: .18, tailPh: 1.8, dripPh: .4, flare: 1.1 }),
+      P_({ pel: [0, 0, 24], lean: .68, head: [-.28, .08, 0], armL: [.75, .5, 1.15], armR: [.75, .5, 1.15], footL: [3.2, .62, 2.8, 0], footR: [-2.5, .62, 2.8, 0], flap: .1, wingSpread: .56, jaw: .22, tailPh: 2.1, dripPh: .5, flare: 1.05 }),
+      P_({ pel: [0, 0, 26], lean: .64, head: [-.26, .04, 0], armL: [.78, .48, 1.08], armR: [.78, .48, 1.08], footL: [2.9, .6, 2.8, 0], footR: [-2.4, .6, 2.8, 0], flap: .14, wingSpread: .46, jaw: .18, tailPh: 2.4, dripPh: .6, flare: 1.0 }),
+      P_({ pel: [0, 0, 27], lean: .61, head: [-.24, 0, 0], armL: [.8, .46, 1.04], armR: [.8, .46, 1.04], footL: [2.7, .58, 2.8, 0], footR: [-2.3, .58, 2.8, 0], flap: .18, wingSpread: .4, jaw: .14, tailPh: 2.6, dripPh: .7, flare: 1.0 }),
+      P_({ pel: [0, 0, 28], lean: .59, head: [-.22, -.03, 0], armL: [.82, .45, 1.0], armR: [.82, .45, 1.0], footL: [2.6, .56, 2.8, 0], footR: [-2.2, .56, 2.8, 0], flap: .2, wingSpread: .36, jaw: .12, tailPh: 2.8, dripPh: .8, flare: 1.0 }),
+      P_({ pel: [0, 0, 28], lean: .58, head: [-.22, 0, 0], armL: [.82, .45, 1.0], armR: [.82, .45, 1.0], footL: [2.5, .55, 2.8, 0], footR: [-2.2, .55, 2.8, 0], flap: .22, wingSpread: .34, jaw: .12, tailPh: 3.0, dripPh: .9, flare: 1.0 }),
+    ][i] },
+    stare: { n: 10, fps: 3.5, loop: false, pose: i => {
+      const t = i / 9;
+      return P_({ pel: [0, 0, 28 + .4 * Math.sin(t * PI * 2)],
+        lean: [.58, .6, .62, .6, .59, .61, .63, .61, .59, .58][i],
+        tilt: [0, .03, .05, .04, 0, -.04, -.06, -.03, .02, 0][i],
+        twist: [0, .04, .07, .05, 0, -.05, -.08, -.05, .02, 0][i],
+        head: [-.22 - .06 * Math.sin(t * PI), [-.02, .08, .14, .12, .04, -.08, -.12, -.06, .04, 0][i], [.02, .06, .08, .05, 0, -.06, -.08, -.04, .02, 0][i]],
+        armL: [.82 + .08 * Math.sin(t * PI), .46 + .04 * i / 9, 1.02 + .1 * Math.sin(t * PI * 1.5)],
+        armR: [.82 + .06 * Math.cos(t * PI), .46 - .03 * Math.sin(t * PI), 1.02 + .08 * Math.cos(t * PI)],
+        footL: [2.5, .55, 2.8, 0], footR: [-2.2, .55, 2.8, 0],
+        flap: .2 + .08 * Math.sin(t * PI * 2), wingSpread: .32 + .06 * Math.sin(t * PI),
+        jaw: [.1, .14, .24, .32, .2, .12, .18, .28, .18, .12][i], tailPh: t * 2.4, dripPh: t, flare: 1.02 });
+    } },
+    hover: { n: 8, fps: 6, pose: i => {
+      const p = i / 8 * TAU, b = Math.sin(p), c = Math.cos(p), fl = .28 + .58 * Math.sin(p - .4);
+      return P_({ pel: [0, 0, 30], rise: 4 * b, lean: .52 - .06 * c, tilt: .05 * b, twist: .06 * c,
+        head: [-.22 + .06 * b, .06 * c, 0], armL: [.85 + .2 * c, .5 + .1 * b, .9 + .12 * b], armR: [.85 + .2 * c, .5 - .1 * b, .9 - .12 * b],
+        footL: [.8 - .7 * b, .42, 1.8 - .4 * b, .6 + .2 * b], footR: [-.8 + .6 * b, .42, 1.0 + .4 * b, .7 - .2 * b],
+        flap: fl, wingSpread: .85 + .12 * b, jaw: .22 + .18 * Math.max(0, b), tailPh: p, dripPh: i / 8, flare: 1.2 + .15 * fl });
+    } },
+    stand: { n: 8, fps: 3.5, pose: i => {
+      const p = i / 8 * TAU, b = Math.sin(p), c = Math.cos(p);
+      return P_({ pel: [0, 0, 28 + .5 * b], lean: .58 + .04 * b, tilt: .03 * c, twist: .05 * c,
+        head: [-.22 + .05 * b, .08 * c, .03 * b], armL: [.82 + .1 * b, .46 + .05 * c, 1.0 + .08 * b], armR: [.82 - .08 * b, .46 - .05 * c, 1.0 - .08 * b],
+        footL: [2.5, .55, 2.8, 0], footR: [-2.2, .55, 2.8, 0],
+        flap: .22 + .1 * b, wingSpread: .34 + .04 * b, jaw: .14 + .12 * Math.max(0, b), tailPh: p, dripPh: i / 8, flare: 1.02 + .1 * b });
+    } },
+    walk: { n: 8, fps: 7, pose: i => {
+      const p = i / 8 * TAU, s = Math.sin(p), c = Math.cos(p), liftL = Math.max(0, s), liftR = Math.max(0, -s);
+      return P_({ pel: [0, 0, 27 + 1.2 * Math.abs(c)], lean: .6 + .05 * Math.abs(c), tilt: .07 * s, twist: .14 * c,
+        head: [-.24, -.08 * c, .05 * s],
+        armL: [1.0 - .45 * c, .44 + .06 * s, 1.05 + .15 * liftR], armR: [1.0 + .45 * c, .44 - .06 * s, 1.05 + .15 * liftL],
+        footL: [7.0 * c, .6, 2.6 + 5.0 * liftL, -.25 * liftL], footR: [-7.0 * c, .6, 2.6 + 5.0 * liftR, -.25 * liftR],
+        flap: .18 + .14 * Math.abs(s), wingSpread: .38, jaw: .2 + .12 * Math.abs(c), tailPh: p - .8, dripPh: i / 8, drag: 2.5, flare: 1.15 });
+    } },
+    speak: { n: 12, fps: 3.6, loop: false, pose: i => {
+      const t = i / 11;
+      return P_({
+        pel: [0, 0, 28 + [.2, .4, .5, .3, .1, .4, .6, .5, .2, 0, -.2, 0][i]],
+        lean: [.58, .55, .5, .54, .58, .52, .46, .5, .56, .6, .62, .58][i],
+        tilt: [0, .04, .07, .03, -.04, -.07, -.03, .05, .08, .04, -.02, 0][i],
+        twist: [.04, .1, .16, .08, -.06, -.14, -.08, .08, .15, .06, -.04, 0][i],
+        head: [[-.2, -.24, -.3, -.24, -.18, -.26, -.32, -.25, -.18, -.22, -.26, -.22][i], [0, .08, .14, .06, -.06, -.12, -.04, .1, .16, .08, -.04, 0][i], [0, .04, .07, .03, -.04, -.06, 0, .05, .06, .02, -.02, 0][i]],
+        armL: [[.85, .95, 1.15, 1.0, .85, .9, 1.1, .95, .82, .85, .9, .82][i], .46, [1.0, .85, .7, .85, 1.05, .95, .75, .9, 1.05, 1.0, .95, 1.0][i]],
+        armR: [[1.15, 1.55, 1.85, 1.45, 1.2, 1.65, 1.95, 1.6, 1.3, 1.1, .95, .85][i], [.4, .28, .2, .32, .42, .25, .18, .3, .38, .44, .46, .46][i], [.9, .65, .45, .7, .85, .55, .4, .6, .8, .9, .95, 1.0][i]],
+        footL: [2.2, .55, 2.8, 0], footR: [-2.0, .55, 2.8, 0],
+        flap: [.22, .28, .38, .3, .22, .32, .44, .34, .24, .2, .18, .22][i],
+        wingSpread: [.34, .4, .52, .44, .36, .46, .58, .48, .38, .35, .34, .34][i],
+        jaw: [.15, .55, .88, .4, .22, .72, .95, .45, .82, .5, .25, .14][i],
+        tailPh: t * 3.8, dripPh: t, flare: 1.12 });
+    } },
+    curse: { n: 16, fps: 4, loop: false, pose: i => [
+      P_({ pel: [0, 0, 27], lean: .68, head: [-.05, 0, 0], armL: [.9, .2, 1.1], armR: [.9, .2, 1.1], footL: [2.4, .55, 2.8, 0], footR: [-2.2, .55, 2.8, 0], flap: .08, wingSpread: .3, jaw: .15, tailPh: 0, dripPh: 0, flare: .9 }),
+      P_({ pel: [0, 0, 25], lean: .72, twist: -.08, head: [.08, -.06, 0], armL: [1.05, -.1, 1.3], armR: [1.05, -.1, 1.3], footL: [2.4, .55, 2.8, 0], footR: [-2.2, .55, 2.8, 0], flap: -.05, wingSpread: .26, jaw: .2, tailPh: .4, dripPh: .06, flare: .8 }),
+      P_({ pel: [0, 0, 23], lean: .76, twist: -.15, head: [.18, -.1, 0], armL: [1.2, -.3, 1.5], armR: [1.2, -.3, 1.5], footL: [2.4, .55, 2.8, 0], footR: [-2.2, .55, 2.8, 0], flap: -.15, wingSpread: .24, jaw: .3, tailPh: .9, dripPh: .12, flare: .7 }),
+      P_({ pel: [0, 0, 23], lean: .74, twist: .08, head: [.12, .06, 0], armL: [1.25, -.35, 1.55], armR: [1.25, -.35, 1.55], footL: [2.4, .55, 2.8, 0], footR: [-2.2, .55, 2.8, 0], flap: -.1, wingSpread: .28, jaw: .42, tailPh: 1.4, dripPh: .18, flare: .75 }),
+      P_({ pel: [0, 0, 26], rise: 1, lean: .48, head: [-.15, 0, 0], armL: [1.55, .25, 1.0], armR: [1.55, .25, 1.0], footL: [2.0, .55, 2.8, 0], footR: [-2.0, .55, 2.8, 0], flap: .28, wingSpread: .5, jaw: .6, tailPh: 1.9, glow: 1, flamePh: .4, dripPh: .25, flare: 1.1 }),
+      P_({ pel: [0, 0, 29], rise: 3, lean: .2, tilt: .04, head: [-.28, .05, 0], armL: [2.05, .6, .65], armR: [2.05, .6, .65], footL: [1.6, .5, 2.6, 0], footR: [-1.6, .5, 2.6, 0], flap: .58, wingSpread: .68, jaw: .8, tailPh: 2.4, glow: 1, flamePh: 1.2, dripPh: .31, flare: 1.35 }),
+      P_({ pel: [0, 0, 31], rise: 5, lean: -.04, tilt: -.04, head: [-.38, -.06, 0], armL: [2.45, .8, .4], armR: [2.45, .8, .4], footL: [1.4, .5, 2.6, 0], footR: [-1.4, .5, 2.6, 0], flap: .82, wingSpread: .84, jaw: .95, tailPh: 2.9, glow: 1, flamePh: 2.1, dripPh: .37, flare: 1.6 }),
+      P_({ pel: [0, 0, 32], rise: 6, lean: -.2, tilt: .06, head: [-.46, .08, 0], armL: [2.85, .95, .25], armR: [2.85, .95, .25], footL: [1.4, .5, 2.6, 0], footR: [-1.4, .5, 2.6, 0], flap: .96, wingSpread: 1.0, jaw: 1, tailPh: 3.5, glow: 1, flamePh: 3.1, dripPh: .44, flare: 1.85 }),
+      P_({ pel: [0, 0, 32], rise: 6, lean: -.22, tilt: -.06, twist: .1, head: [-.48, -.08, 0], armL: [2.9, 1.0, .2], armR: [2.9, 1.0, .2], footL: [1.4, .5, 2.6, 0], footR: [-1.4, .5, 2.6, 0], flap: .94, wingSpread: 1.0, jaw: 1, tailPh: 4.1, glow: 1, flamePh: 4.0, dripPh: .5, flare: 1.9 }),
+      P_({ pel: [0, 0, 31], rise: 5, lean: -.14, tilt: .05, twist: -.1, head: [-.42, .08, 0], armL: [2.75, .9, .3], armR: [2.75, .9, .3], footL: [1.4, .5, 2.6, 0], footR: [-1.4, .5, 2.6, 0], flap: .88, wingSpread: .96, jaw: .95, tailPh: 4.7, glow: 1, flamePh: 5.0, dripPh: .56, flare: 1.8 }),
+      P_({ pel: [0, 0, 30], rise: 4, lean: .04, tilt: -.04, head: [-.32, -.04, 0], armL: [2.4, .75, .45], armR: [2.4, .75, .45], footL: [1.6, .5, 2.6, 0], footR: [-1.6, .5, 2.6, 0], flap: .78, wingSpread: .9, jaw: .85, tailPh: 5.3, glow: 1, flamePh: 5.9, dripPh: .62, flare: 1.65 }),
+      P_({ pel: [0, 0, 29], rise: 2, lean: .3, tilt: .03, head: [-.22, .05, 0], armL: [1.85, .55, .4], armR: [1.85, .55, .4], footL: [2.0, .55, 2.8, 0], footR: [-1.8, .55, 2.8, 0], flap: .62, wingSpread: .8, jaw: .65, tailPh: 5.9, glow: 1, flamePh: 6.7, dripPh: .69, flare: 1.45 }),
+      P_({ pel: [0, 0, 29], rise: 1, lean: .44, head: [-.24, 0, 0], armL: [1.5, .4, .55], armR: [1.5, .4, .55], footL: [2.2, .55, 2.8, 0], footR: [-2.0, .55, 2.8, 0], flap: .46, wingSpread: .66, jaw: .48, tailPh: 6.4, glow: 1, flamePh: 7.5, dripPh: .75, flare: 1.3 }),
+      P_({ pel: [0, 0, 28], rise: 0, lean: .52, head: [-.22, -.04, 0], armL: [1.2, .45, .8], armR: [1.2, .45, .8], footL: [2.4, .55, 2.8, 0], footR: [-2.1, .55, 2.8, 0], flap: .34, wingSpread: .52, jaw: .32, tailPh: 6.9, glow: 1, flamePh: 8.2, dripPh: .81, flare: 1.15 }),
+      P_({ pel: [0, 0, 28], lean: .56, head: [-.22, 0, 0], armL: [.95, .46, .95], armR: [.95, .46, .95], footL: [2.5, .55, 2.8, 0], footR: [-2.2, .55, 2.8, 0], flap: .26, wingSpread: .4, jaw: .2, tailPh: 7.3, dripPh: .87, flare: 1.05 }),
+      P_({ pel: [0, 0, 28], lean: .58, head: [-.22, 0, 0], armL: [.82, .45, 1.0], armR: [.82, .45, 1.0], footL: [2.5, .55, 2.8, 0], footR: [-2.2, .55, 2.8, 0], flap: .22, wingSpread: .34, jaw: .14, tailPh: 7.7, dripPh: .94, flare: 1.0 }),
+    ][i] },
+    depart: { n: 20, fps: 10, loop: false, pose: i => [
+      // 0-4: grounded coil & high wide bat-wing spread
+      P_({ pel: [0, 0, 26], lean: .62, head: [-.22, 0, 0], armL: [.9, .45, 1.1], armR: [.9, .45, 1.1], footL: [2.6, .55, 2.8, 0], footR: [-2.3, .55, 2.8, 0], flap: .3, wingSpread: .45, jaw: .2, tailPh: 0, dripPh: 0, flare: 1.05 }),
+      P_({ pel: [0, 0, 24], lean: .65, head: [-.28, 0, 0], armL: [1.05, .6, .95], armR: [1.05, .6, .95], footL: [2.8, .6, 2.8, 0], footR: [-2.4, .6, 2.8, 0], flap: .55, wingSpread: .65, jaw: .3, tailPh: .4, dripPh: .05, flare: 1.15 }),
+      P_({ pel: [0, 0, 23], lean: .66, head: [-.35, 0, 0], armL: [1.2, .72, .8], armR: [1.2, .72, .8], footL: [2.8, .6, 2.8, 0], footR: [-2.4, .6, 2.8, 0], flap: .78, wingSpread: .84, jaw: .42, tailPh: .8, dripPh: .1, flare: 1.3 }),
+      P_({ pel: [0, 0, 22], lean: .64, head: [-.4, 0, 0], armL: [1.4, .82, .65], armR: [1.4, .82, .65], footL: [2.8, .6, 2.8, 0], footR: [-2.4, .6, 2.8, 0], flap: .95, wingSpread: .96, jaw: .55, tailPh: 1.2, dripPh: .15, flare: 1.45 }),
+      P_({ pel: [0, 0, 22], lean: .56, head: [-.44, 0, 0], armL: [1.65, .85, .5], armR: [1.65, .85, .5], footL: [2.4, .55, 2.8, 0], footR: [-2.1, .55, 2.8, 0], flap: 1.0, wingSpread: 1.0, jaw: .7, tailPh: 1.6, dripPh: .2, flare: 1.55 }),
+      // 5-7: liftoff downstroke #1 — body straight vertical, wings slam down
+      P_({ pel: [0, 0, 29], rise: 3, lean: .25, head: [-.45, 0, 0], armL: [2.1, .55, .3], armR: [2.1, .55, .3], footL: [.4, .35, 1.0, 1.05], footR: [-.4, .35, 1.0, 1.05], flap: .4, wingSpread: 1.0, jaw: .9, tailPh: 2.0, dripPh: .25, drag: 2.0, flare: 1.6 }),
+      P_({ pel: [0, 0, 30], rise: 5, lean: .16, head: [-.45, 0, 0], armL: [2.35, .45, .25], armR: [2.35, .45, .25], footL: [.4, .35, 1.0, 1.05], footR: [-.4, .35, 1.0, 1.05], flap: -.25, wingSpread: 1.0, jaw: 1.0, tailPh: 2.4, dripPh: .3, drag: 2.4, flare: 1.55 }),
+      P_({ pel: [0, 0, 31], rise: 6, lean: .12, head: [-.45, 0, 0], armL: [2.45, .4, .22], armR: [2.45, .4, .22], footL: [.4, .35, 1.0, 1.05], footR: [-.4, .35, 1.0, 1.05], flap: -.75, wingSpread: 1.0, jaw: .85, tailPh: 2.8, dripPh: .35, drag: 2.6, flare: 1.45 }),
+      // 8-10: folded upstroke #1
+      P_({ pel: [0, 0, 30], rise: 4, lean: .14, head: [-.45, 0, 0], armL: [2.35, .42, .25], armR: [2.35, .42, .25], footL: [.4, .35, 1.0, 1.05], footR: [-.4, .35, 1.0, 1.05], flap: -.45, wingSpread: .68, jaw: .65, tailPh: 3.2, dripPh: .4, drag: 2.6, flare: 1.35 }),
+      P_({ pel: [0, 0, 29], rise: 3, lean: .15, head: [-.45, 0, 0], armL: [2.25, .45, .28], armR: [2.25, .45, .28], footL: [.4, .35, 1.0, 1.05], footR: [-.4, .35, 1.0, 1.05], flap: .25, wingSpread: .72, jaw: .5, tailPh: 3.6, dripPh: .45, drag: 2.6, flare: 1.4 }),
+      P_({ pel: [0, 0, 29], rise: 3, lean: .14, head: [-.45, 0, 0], armL: [2.3, .45, .26], armR: [2.3, .45, .26], footL: [.4, .35, 1.0, 1.05], footR: [-.4, .35, 1.0, 1.05], flap: .95, wingSpread: .78, jaw: .45, tailPh: 4.0, dripPh: .5, drag: 2.6, flare: 1.5 }),
+      // 11-13: power downstroke #2
+      P_({ pel: [0, 0, 30], rise: 4, lean: .12, head: [-.45, 0, 0], armL: [2.45, .42, .24], armR: [2.45, .42, .24], footL: [.4, .35, 1.0, 1.05], footR: [-.4, .35, 1.0, 1.05], flap: .35, wingSpread: 1.0, jaw: .6, tailPh: 4.4, dripPh: .55, drag: 2.8, flare: 1.55 }),
+      P_({ pel: [0, 0, 31], rise: 6, lean: .12, head: [-.45, 0, 0], armL: [2.55, .4, .22], armR: [2.55, .4, .22], footL: [.4, .35, 1.0, 1.05], footR: [-.4, .35, 1.0, 1.05], flap: -.25, wingSpread: 1.0, jaw: .75, tailPh: 4.8, dripPh: .6, drag: 2.8, flare: 1.55 }),
+      P_({ pel: [0, 0, 31], rise: 6, lean: .12, head: [-.45, 0, 0], armL: [2.55, .38, .22], armR: [2.55, .38, .22], footL: [.4, .35, 1.0, 1.05], footR: [-.4, .35, 1.0, 1.05], flap: -.75, wingSpread: 1.0, jaw: .6, tailPh: 5.2, dripPh: .65, drag: 2.8, flare: 1.45 }),
+      // 14-16: folded upstroke #2
+      P_({ pel: [0, 0, 30], rise: 4, lean: .14, head: [-.45, 0, 0], armL: [2.45, .4, .24], armR: [2.45, .4, .24], footL: [.4, .35, 1.0, 1.05], footR: [-.4, .35, 1.0, 1.05], flap: -.4, wingSpread: .7, jaw: .45, tailPh: 5.6, dripPh: .7, drag: 2.8, flare: 1.35 }),
+      P_({ pel: [0, 0, 29], rise: 3, lean: .14, head: [-.45, 0, 0], armL: [2.4, .42, .25], armR: [2.4, .42, .25], footL: [.4, .35, 1.0, 1.05], footR: [-.4, .35, 1.0, 1.05], flap: .28, wingSpread: .75, jaw: .4, tailPh: 6.0, dripPh: .75, drag: 2.8, flare: 1.4 }),
+      P_({ pel: [0, 0, 29], rise: 4, lean: .12, head: [-.45, 0, 0], armL: [2.5, .4, .22], armR: [2.5, .4, .22], footL: [.4, .35, 1.0, 1.05], footR: [-.4, .35, 1.0, 1.05], flap: .95, wingSpread: .8, jaw: .5, tailPh: 6.4, dripPh: .8, drag: 2.8, flare: 1.5 }),
+      // 17-19: ceiling-breach downstroke #3 — claws thrusting straight overhead
+      P_({ pel: [0, 0, 30], rise: 5, lean: .12, head: [-.45, 0, 0], armL: [2.65, .36, .2], armR: [2.65, .36, .2], footL: [.4, .35, 1.0, 1.05], footR: [-.4, .35, 1.0, 1.05], flap: .3, wingSpread: 1.0, jaw: .85, tailPh: 6.8, dripPh: .85, drag: 3.0, flare: 1.6 }),
+      P_({ pel: [0, 0, 31], rise: 6, lean: .12, head: [-.45, 0, 0], armL: [2.7, .35, .2], armR: [2.7, .35, .2], footL: [.4, .35, 1.0, 1.05], footR: [-.4, .35, 1.0, 1.05], flap: -.3, wingSpread: 1.0, jaw: .95, tailPh: 7.2, dripPh: .9, drag: 3.0, flare: 1.6 }),
+      P_({ pel: [0, 0, 31], rise: 6, lean: .12, head: [-.45, 0, 0], armL: [2.7, .35, .2], armR: [2.7, .35, .2], footL: [.4, .35, 1.0, 1.05], footR: [-.4, .35, 1.0, 1.05], flap: -.75, wingSpread: 1.0, jaw: .9, tailPh: 7.6, dripPh: .95, drag: 3.0, flare: 1.55 }),
+    ][i] },
+    atk: { n: 6, fps: 10, pose: i => [
+      P_({ pel: [0, 0, 28], lean: .54, twist: -.48, head: [-.2, .25, 0], armL: [.8, .5, .9], armR: [1.4, .85, .9], footL: [2.8, .55, 2.6, 0], footR: [-2.5, .55, 2.6, 0], flap: .55, wingSpread: .65, jaw: .45, tailPh: -.6, dripPh: 0, flare: 1.1 }),
+      P_({ pel: [0, 0, 27], lean: .58, twist: -.72, head: [-.22, .35, 0], armL: [.9, .6, 1.1], armR: [1.8, 1.0, .8], footL: [3.2, .6, 2.6, 0], footR: [-2.8, .6, 2.6, 0], flap: .75, wingSpread: .82, jaw: .7, tailPh: -1.1, dripPh: .16, flare: 1.2 }),
+      P_({ pel: [3, 0, 29], lean: .64, twist: .58, head: [-.26, -.2, 0], armL: [-.3, .5, .7], armR: [2.1, -.65, .2], footL: [5.5, .5, 2.6, 0], footR: [-3.5, .6, 2.6, 0], flap: .35, wingSpread: .9, jaw: 1, slashArc: 1, tailPh: .4, dripPh: .33, flare: 1.5 }),
+      P_({ pel: [4, 0, 29], lean: .66, twist: .78, head: [-.28, -.28, 0], armL: [-.4, .45, .8], armR: [1.5, -.85, .25], footL: [6.0, .5, 2.6, 0], footR: [-3.8, .6, 2.6, 0], flap: .2, wingSpread: .78, jaw: .9, slashArc: .6, tailPh: 1.2, dripPh: .5, flare: 1.6 }),
+      P_({ pel: [2, 0, 28], lean: .6, twist: .42, head: [-.24, -.12, 0], armL: [.4, .5, .9], armR: [1.1, -.2, .7], footL: [4.2, .55, 2.6, 0], footR: [-2.8, .55, 2.6, 0], flap: .22, wingSpread: .55, jaw: .45, tailPh: 1.8, dripPh: .66, flare: 1.3 }),
+      P_({ pel: [0, 0, 28], lean: .58, twist: .12, head: [-.22, 0, 0], armL: [.7, .48, .95], armR: [.85, .4, .9], footL: [2.6, .55, 2.6, 0], footR: [-2.2, .55, 2.6, 0], flap: .24, wingSpread: .38, jaw: .2, tailPh: 2.1, dripPh: .83, flare: 1.1 }),
+    ][i] },
   },
 };
 export const bakeDemon = (anim, f, k) => bakeFigBox(DEMON.anims[anim].pose(f), DEMON.look, k, ...DEMON.box);

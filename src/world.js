@@ -10,11 +10,11 @@
 // - collision: circles against the solid cells.
 // Screen space here is the map's own (no camera): corner (i, j) of a cell sits at (20(i−j), GY(i+j)) — see src/view.js.
 // Interior walls in front of the room the priest is in are cut down to a stub, the way Diablo shows a room.
-import { CELL, F, B, OUTDOOR } from './cathedral.js?v=7b25778';
-import { PROPS, propCell, propLights, propFlames, renderShapes, footprint, propHeight } from './props.js?v=7b25778';
-import { buildExterior } from './exterior.js?v=7b25778';
-import { floraArt } from './flora.js?v=7b25778';
-import { GY, DH, V, ZS, STEP_PX, toScreen, fadeUp, thinUp } from './view.js?v=7b25778';
+import { CELL, F, B, OUTDOOR } from './cathedral.js?v=323f798';
+import { PROPS, propCell, propLights, propFlames, renderShapes, footprint, propHeight } from './props.js?v=323f798';
+import { buildExterior } from './exterior.js?v=323f798';
+import { floraArt } from './flora.js?v=323f798';
+import { GY, DH, V, ZS, STEP_PX, toScreen, fadeUp, thinUp } from './view.js?v=323f798';
 
 const CS = 256;
 const hash = (a, b, c = 0) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1440662683); h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
@@ -83,15 +83,23 @@ function floorColor(M, t, i, j, u, v, X, Y, o) {
       if (Math.min(ue, ve) < .07) set(o, [60, 46, 42]);
       break;
     }
-    case F.CARPET: {
-      const up = M.floor[j * M.W + i - 1] !== F.CARPET, dn = M.floor[j * M.W + i + 1] !== F.CARPET;   // the runner goes north–south
-      let c = [104, 18, 26];
-      const pv = frac(fy * 1.2), pu = frac(fx), dd = Math.abs(pu - .5) * 1.4 + Math.abs(pv - .5);
-      if (dd < .3 && dd > .22) c = [140, 104, 50]; else if (dd < .1) c = [76, 12, 18];
-      if ((up && u < .18) || (dn && u > .82)) c = [160, 120, 54];
-      if ((up && u < .12 && u > .08) || (dn && u > .88 && u < .92)) c = [80, 14, 18];
-      if ((up && u < .04) || (dn && u > .96)) c = [56, 10, 14];
-      set(o, c);
+    case F.CARPET: {                                                                 // the runner, burgundy, north–south: gold borders, a chain of diamonds, the weave
+      const up = M.floor[j * M.W + i - 1] !== F.CARPET, dn = M.floor[j * M.W + i + 1] !== F.CARPET;
+      const t = up && dn ? u : up ? u * .5 : dn ? .5 + u * .5 : u, e = Math.min(t, 1 - t);   // across it, 0 … 1
+      const G = [172, 130, 58], GD = [118, 82, 38], DK = [58, 10, 18];
+      let c = [98, 18, 30];
+      if (e < .03) c = [46, 8, 14];
+      else if (e < .085) c = frac(fy * 2) < .14 ? GD : G;                             // the outer gold band, notched
+      else if (e < .105) c = DK;
+      else if (e < .16) c = frac(fy * 3 + .25) < .28 ? [146, 106, 48] : [76, 12, 22];  // a dark band of small gold dashes
+      else if (e < .175) c = GD;
+      else {                                                                           // the field: a diamond every cell and a half, a cross between them
+        const px = (t - .5) * 2, py = (frac(fy / 1.5) - .5) * 1.5, d = Math.abs(px) + Math.abs(py);
+        if (d < .09) c = G; else if (d < .19) c = DK; else if (d < .3) c = [128, 26, 40]; else if (d < .345) c = G; else if (d < .4) c = DK;
+        else if (Math.abs(py) > .62 && Math.abs(px) < .045 || Math.abs(Math.abs(py) - .75) < .035 && Math.abs(px) < .16) c = GD;
+        else if (Math.abs(Math.abs(px) - Math.abs(Math.abs(py) - .75)) < .03 && d > .5) c = [80, 14, 24];
+      }
+      set(o, c, (((X + Y) & 1) ? .94 : 1) * (.97 + .03 * Math.sin(fy * 47)));          // the weave of the cloth
       break;
     }
     case F.MARBLE: {
@@ -232,6 +240,53 @@ function wallPaint(face, c, r0, h0, i, j, wface, feat, part = 0) {
   if (facing && feat === 5 && r >= 40 && r < 60 && Math.abs(c - 9.5) < 4) {            // a small wooden crucifix
     if (Math.abs(c - 9.5) < 1 || (r >= 45 && r < 47)) return [92, 60, 40];
   }
+  if (facing && feat === 6 && r >= 20 && r < 100 && c >= 2 && c < 18) {               // a tapestry: a woven lattice in crimson and violet, a medallion
+    const x = c - 2, y = r - 20, mid = Math.abs(x - 7.5);
+    if (y < 2) return y === 0 ? [220, 176, 80] : [120, 90, 44];                          // the rod it hangs from
+    if (y >= 76) { if (y < 79 && (c & 1)) return [176, 138, 60]; }                     // its fringe
+    else {
+      const wv = (x + y) & 1 ? .92 : 1;
+      if (x === 0 || x === 15) return [44, 14, 26];
+      if (x === 1 || x === 14 || y < 4 || y > 73) return [168, 128, 58].map(v => v * wv);
+      const md = mid + Math.abs(y - 38) * .5;
+      if (md < 2.2 && (mid < .6 || Math.abs(y - 36) < 1)) return [226, 186, 92];         // a gold cross in the medallion
+      if (md < 5.2) return [46, 22, 66].map(v => v * wv);
+      if (md < 6.2) return [176, 134, 62];
+      if ((x + y) % 6 === 0 || (x - y + 60) % 6 === 0) return [128, 92, 44].map(v => v * wv);   // the lattice
+      return ((Math.floor((x + y) / 6) + Math.floor((x - y + 60) / 6)) & 1 ? [100, 22, 40] : [66, 26, 76]).map(v => v * wv);
+    }
+  }
+  if (facing && feat === 7 && r >= 14 && r < 102) {                                    // a niche with a saint in it, under a little gable
+    const x = c + .5 - 10, ax = Math.abs(x), hwo = archHW(r, 8, 42), hwi = archHW(r, 6, 44);
+    if (r < 30 && ax < (r - 14) * .62 && ax > (r - 14) * .62 - 2.2) return x < 0 ? [160, 148, 166] : [110, 98, 118];   // the gable
+    if (r < 30 && Math.abs(x) < 1 && r < 17) return [160, 148, 166];                                                      // its finial
+    if (hwo > 0 && ax < hwo) {
+      if (r >= 96) return r === 96 ? [170, 158, 174] : [98, 86, 106];                   // the sill
+      if (ax >= hwi || hwi <= 0) return x < 0 ? [156, 144, 162] : [104, 92, 112];       // the moulded frame
+      // the saint: a gold halo, the head, a robe widening to the feet with its folds, hands joined at the breast
+      const hd = Math.hypot(x, (r - 46) * .9), hb = r < 51 ? 2.8 : 2.1 + (r - 51) * .025;
+      if (r < 48 && hd >= 2.8 && hd < 3.8) return [206, 164, 72];
+      if (hd < 2.2) return [204, 196, 200].map(v => v * (x < -.5 ? 1.05 : x > .8 ? .72 : .9));
+      if (r >= 49 && r < 92) {
+        if (ax < hb) { let k = 1.16 - (x + hb) / (2 * hb) * .62;
+          if (r > 62 && (Math.abs(x - 1.2) < .5 || Math.abs(x + 1.4) < .5)) k *= .78;                               // folds
+          if (r >= 58 && r < 62 && ax < 1.4) k = r === 58 ? 1.25 : 1.08;                                          // the hands
+          return [176, 168, 180].map(v => v * k); }
+        if (ax < hb + 1) return [24, 18, 30];                                              // its dark edge against the recess
+      }
+      if (r >= 92 && ax < 4) return r === 92 ? [160, 150, 166] : [118, 108, 126];         // its plinth
+      const k = .42 + Math.min(1, (r - 28) / 70) * .4; return [34 * k, 24 * k, 44 * k];   // the dark of the recess
+    }
+  }
+  if (facing && feat === 9 && r >= 40 && r < 88 && c >= 3 && c < 17) {               // a carved panel: a quatrefoil, a cross in it
+    const x = c + .5 - 10, y = r - 64;
+    if (c === 3 || r === 40) return [156, 144, 162]; if (c === 16 || r === 87) return [62, 52, 70];
+    if (c === 4 || r === 41) return [66, 56, 74];
+    const lobe = Math.min(Math.hypot(x - 2.6, y * .62), Math.hypot(x + 2.6, y * .62), Math.hypot(x, (y - 6.5) * .62), Math.hypot(x, (y + 6.5) * .62));
+    if (Math.abs(x) < 1 && Math.abs(y) < 9 || Math.abs(y + 2) < 1 && Math.abs(x) < 4.5) return [158, 148, 164];
+    if (lobe < 3.4) return lobe > 2.6 ? (x < 0 ? [146, 134, 152] : [60, 50, 68]) : [118, 106, 126];
+    return [86, 76, 96];
+  }
   if (facing && feat === 3 && r0 >= 6) {                                              // a pilaster, from the floor up into the dark
     const base = r0 >= h0 - 12, w0 = base ? 3 : 5, w1 = base ? 17 : 15;              // its base is wider, and sits on the floor
     if (c >= w0 && c < w1) {
@@ -327,8 +382,12 @@ function columnSprite(h, low, candle, banner) {
     const capTop = low ? 0 : 6, capBot = low ? 8 : 20;
     if (y < capTop) continue;                                                       // (no cap: the shaft is lost in the dark before it ends)
     if (y < capBot) w = (low ? 8.5 : 12.5) - (y - capTop) / (capBot - capTop) * (low ? 3 : 4);
+    // two moulded rings round the shaft (annulets), each a lit top, a round middle and a shadow under it
+    const up = ground - y, ring = low || y < capBot ? -1 : up >= 26 && up < 30 ? up - 26 : up >= 50 && up < 54 ? up - 50 : -1;
+    if (ring >= 0) w += 1.5;
     if (Math.abs(dx) >= w || y > ground + 4 - Math.abs(dx) * GY / 20) continue;
     if (y < capBot) { k = 1.05 - (dx + w) / (2 * w) * .5; if ((x * 3 + y * 5) % 7 === 0) k *= .75; if (y === capBot - 1) k *= .6; if (y === capTop) k *= 1.2; }
+    else if (ring >= 0) { const t = (dx + w) / (2 * w); k = (1.2 - t * .62) * [.66, 1, 1.12, 1.3][ring | 0]; }
     else { const t = (dx + w) / (2 * w); k = 1.12 - t * .6; if (!low) { const sub = Math.abs(dx) % 4.25; if (sub < .8) k *= .72; else if (sub < 1.6) k *= 1.08; } }
     put(x, y, [base[0] * k, base[1] * k, base[2] * k], low ? 1 : thinUp(ground - y));   // the shaft rises and thins into the dark
   }
@@ -398,7 +457,7 @@ export function makeWorld(M, extra = {}) {
   const blocksWay = k => { const b = M.block[k]; if (!b) return false; if (b === B.ARCH) return shut(k); if (b === B.PROP) return PROPS[M.props[M.pi[k]].type].solid !== false; return true; };
   const extSolid = new Uint8Array(W * Hh);                                             // (the buttresses and the porch outside)
   const solid = (i, j) => i < 0 || j < 0 || i >= W || j >= Hh || (M.floor[j * W + i] === F.VOID && M.block[j * W + i] !== B.ARCH) || blocksWay(j * W + i) || extSolid[j * W + i] === 1;
-  const floorChunks = new Map(), bloodChunks = new Map(), sprites = new Map(), px = [0, 0, 0];
+  const floorChunks = new Map(), debrisChunks = new Map(), bloodChunks = new Map(), sprites = new Map(), px = [0, 0, 0];
   // ---- heights: floor cells a few steps up (the dais); everything standing on them is lifted with them
   const LV = M.level || new Uint8Array(W * Hh), lift = k => LV[k] * STEP_PX;
   // where he stands: a wall cell's open part is the floor running up to its slab, at that floor's height
@@ -644,6 +703,7 @@ roomLow = new Int16Array(rooms).fill(32767); for (let k = 0; k < W * Hh; k++) if
   const lights = [], beams = [], MOON = [.62, .78];
   let great = null;
   const wPart = new Uint8Array(W * Hh), flames = [];
+  const handArt = new Map(); for (const [x, y, f] of M.wallArt || []) handArt.set(y * W + x, f); let handWin = 0;
   for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) {
     const k = j * W + i, t = M.block[k]; if (!isWall(t)) continue;
     const backL = isFloor(i, j + 1) && M.block[(j + 1) * W + i] !== B.ARCH, backR = isFloor(i + 1, j) && M.block[j * W + i + 1] !== B.ARCH;
@@ -670,6 +730,20 @@ roomLow = new Int16Array(rooms).fill(32767); for (let k = 0; k < W * Hh; k++) if
     const along = wFace[k] === 1 ? i : j, outside = winOK(i, j, wFace[k]);
     const [fx, fy] = wFace[k] === 1 ? [i + .5, j + 1] : [i + 1, j + .5];
     const [ni, nj] = wFace[k] === 1 ? [i + 1, j] : [i, j + 1], nk = nj * W + ni;
+    // the walls dressed by hand (src/cathedral.js wallArt): a window takes this cell and the next; its glass throws
+    // pools of violet, magenta and blue on the floor before it
+    if (handArt.has(k)) { const f = handArt.get(k);
+      if (f === 1) { wFeat[k] = 1; wFeat[nk] = 1; wPart[nk] = 1;
+        lights.push({ x: (i + 1) * CELL, y: (j + 1) * CELL, z: (WALL_H - 50 + wBase[k]) / V, col: [96, 70, 150], r: 40, cellK: k, side: wFace[k] === 1 ? (j + 1) * W + i : j * W + i + 1 });
+        const n = handWin++, POOL = [[112, 46, 150], [150, 40, 112], [56, 70, 160]], ax = wFace[k] === 1 ? [i + 1, j + 1] : [i + 1, j + 1];
+        const [px, py] = wFace[k] === 1 ? [ax[0] + .9, ax[1] + 1.9] : [ax[0] + 1.9, ax[1] + .9];
+        lights.push({ x: px * CELL, y: py * CELL, z: 0, col: POOL[n % 3], r: 46 });
+        lights.push({ x: (px + (wFace[k] === 1 ? .6 : 1.6)) * CELL, y: (py + (wFace[k] === 1 ? 1.6 : .6)) * CELL, z: 0, col: POOL[(n + 1) % 3].map(v => v * .7), r: 34 });
+      } else if (f === 2 || f === 8) { wFeat[k] = f;
+        lights.push({ x: fx * CELL, y: fy * CELL, z: (WALL_H - Math.floor(WALL_H * .47) + 4 + wBase[k]) / V, col: [255, 150, 70], r: f === 8 ? 64 : 52, flicker: hash(i, j) * 9, cellK: k });
+        for (const [dx, hc] of f === 8 ? [[-5, 4], [0, 6], [5, 4]] : [[0, 3]]) { const x = (wFace[k] === 1 ? 9 : 30) + dx, fl = [20 * (i - j) - 20 + x, GY * (i + j) - WALL_H + BOT[x] + 1 + Math.floor(WALL_H * .47) - hc - 2 - wBase[k], hash(i, j + dx) * 9]; fl.cellK = k; flames.push(fl); }
+      } else wFeat[k] = f;
+      continue; }
     // either side of a doorway raised on a step (the stairs' arches) a candle, so both walls show alike
     const besideStair = [-1, 1].some(s => { const ii = wFace[k] === 1 ? i + s : i, jj = wFace[k] === 1 ? j : j + s, n = jj * W + ii;
       return ii >= 0 && jj >= 0 && ii < W && jj < Hh && M.block[n] === B.ARCH && LV[n] > LV[(j + (wFace[k] === 1 ? 1 : 0)) * W + i + (wFace[k] === 1 ? 0 : 1)]; });
@@ -836,11 +910,20 @@ roomLow = new Int16Array(rooms).fill(32767); for (let k = 0; k < W * Hh; k++) if
     const masked = !showAll && cur >= 0, t = masked ? fb : g;
     if (masked) { if (fbuf.width !== Math.ceil(vw) || fbuf.height !== Math.ceil(vh)) { fbuf.width = Math.ceil(vw); fbuf.height = Math.ceil(vh); } fb.globalCompositeOperation = 'source-over'; fb.clearRect(0, 0, fbuf.width, fbuf.height); }
     eachChunk(ox, oy, vw, vh, (cx, cy, k) => { let c = floorChunks.get(k); if (!c && budget-- > 0) { c = genFloor(cx, cy); if (keep) floorChunks.set(k, c); } if (c) t.drawImage(c, cx * CS + ox, cy * CS + oy); });
+    eachChunk(ox, oy, vw, vh, (cx, cy, k) => { const c = debrisChunks.get(k); if (c) t.drawImage(c[0], cx * CS + ox, cy * CS + oy); });
     eachChunk(ox, oy, vw, vh, (cx, cy, k) => { const c = bloodChunks.get(k); if (c) t.drawImage(c[0], cx * CS + ox, cy * CS + oy); });
     if (masked) { const m = roomMask(cur); fb.globalCompositeOperation = 'destination-in'; { const mx = m.x0 + ox, my = m.y0 + oy, sx = Math.max(0, -mx), sy = Math.max(0, -my), sw = Math.min(m.c.width - sx, fbuf.width - mx - sx), sh = Math.min(m.c.height - sy, fbuf.height - my - sy);   // (only what is on screen of it)
         if (sw > 0 && sh > 0) fb.drawImage(m.c, sx, sy, sw, sh, mx + sx, my + sy, sw, sh); else fb.clearRect(0, 0, fbuf.width, fbuf.height); } fb.globalCompositeOperation = 'source-over'; g.drawImage(fbuf, 0, 0); }
   }
-  const blood = { fillStyle: '#000', fillRect(x, y, w, h) { const cx = Math.floor(x / CS), cy = Math.floor(y / CS), k = cx + ',' + cy; let c = bloodChunks.get(k); if (!c) { c = canvas(CS, CS); bloodChunks.set(k, c); } c[1].fillStyle = this.fillStyle; c[1].fillRect(x - cx * CS, y - cy * CS, w, h); } };
+  const writeTo = map => ({ fillStyle: '#000', fillRect(x, y, w, h) {
+    const cx0 = Math.floor(x / CS), cy0 = Math.floor(y / CS), cx1 = Math.floor((x + w - .01) / CS), cy1 = Math.floor((y + h - .01) / CS);
+    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
+      const k = cx + ',' + cy; let c = map.get(k); if (!c) { c = canvas(CS, CS); map.set(k, c); }
+      c[1].fillStyle = this.fillStyle; c[1].fillRect(x - cx * CS, y - cy * CS, w, h);
+    }
+  } });
+  const debris = writeTo(debrisChunks);
+  const blood = writeTo(bloodChunks);
   const clearBlood = () => bloodChunks.clear();
 
   // ---- sprites for each kind of cell
@@ -978,6 +1061,17 @@ roomLow = new Int16Array(rooms).fill(32767); for (let k = 0; k < W * Hh; k++) if
       for (let q = 0; q < 3; q++) put(x - 1 + q, y, [36, 34, 38]); put(x, y - 1, [36, 34, 38]);
       for (let q = 2; q < 5; q++) put(x, y - q, [222, 214, 196]); put(x, y - 5, [255, 196, 90]); put(x, y - 6, [255, 246, 200]);
     }
+    if (fe === 8) {                                                                    // a wall candelabrum of brass: a plate, three arms, three candles
+      const g = c.getContext('2d'), x0 = fa === 1 ? 9 : 30, row = Math.floor(h * .47), yAt = x => Math.round(faceTop(x) + row);
+      const put = (xx, yy, col) => { g.fillStyle = `rgb(${col})`; g.fillRect(xx, yy, 1, 1); }, IRON = [104, 76, 40], IRL = [196, 156, 80];
+      for (let q = -2; q <= 8; q++) { put(x0 - 1, yAt(x0 - 1) + q, IRL); put(x0, yAt(x0) + q, q === 3 ? IRL : IRON); put(x0 + 1, yAt(x0 + 1) + q, [60, 44, 26]); }   // the plate, lit on its left
+      put(x0, yAt(x0) - 3, IRL); put(x0, yAt(x0) + 9, IRL);
+      for (let dx = -5; dx <= 5; dx++) { const x = x0 + dx, y = yAt(x) + 2 - Math.round(Math.abs(dx) * .4); put(x, y, IRON); }   // the arms, curving up
+      for (const [dx, hc] of [[-5, 4], [0, 6], [5, 4]]) { const x = x0 + dx, y = yAt(x);
+        put(x - 1, y, IRON); put(x, y, IRL); put(x + 1, y, IRON);                                              // the drip pans
+        for (let q = 1; q <= hc; q++) put(x, y - q - 1 + 1, q === hc ? [244, 236, 218] : [222, 214, 196]);
+        put(x, y - hc - 1, [255, 196, 90]); put(x, y - hc - 2, [255, 246, 200]); }
+    }
     c.hTop = H; return c;
   }
   // A low wall round open ground: coursed stone under a pale coping.
@@ -1087,7 +1181,7 @@ roomLow = new Int16Array(rooms).fill(32767); for (let k = 0; k < W * Hh; k++) if
     const coverAt = (i, j, k) => { const s = sprite(M.block[k], i, j, k, false), h = s.hTop ?? (s.height - DH), x = 20 * (i - j) - 20 + ox, y = GY * (i + j) - h + oy - liftOf(k);
       return h > 24 && (i + j + 1) * CELL > pD + CELL * .3 && x < PX1 && x + 40 > PX0 && y < pY - 6 && y + s.height > PY0; };   // only what rises over his chest
     const covered = new Set();
-    if (!diorama) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * W + i; if (M.block[k] === B.PROP && !covered.has(M.pi[k]) && coverAt(i, j, k)) covered.add(M.pi[k]); }
+    if (!diorama) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * W + i; if (M.block[k] === B.PROP && !covered.has(M.pi[k])) { const pt = M.props[M.pi[k]].type; if (pt !== 'altar' && pt !== 'sidealtar' && coverAt(i, j, k)) covered.add(M.pi[k]); } }
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const k = j * W + i, t = M.block[k]; if (!t || !shown(k)) continue;
       if (!diorama && t === B.PROP && SWAY.has(M.props[M.pi[k]].type)) { swaying.add(M.pi[k]); continue; }   // (drawn whole, below)
@@ -1170,7 +1264,11 @@ roomLow = new Int16Array(rooms).fill(32767); for (let k = 0; k < W * Hh; k++) if
         g.lineTo(X, Y + 2 * GY + dS); g.lineTo(X - 20, Y + GY + dS); g.closePath(); g.clip();
         const bx0 = X - 21, by0 = Y - 1, bx1 = X + 21, by1 = Y + 2 * GY + Math.max(dS, dE) + 1;
         for (let cy = Math.floor((by0 - oy) / CS); cy <= Math.floor((by1 - oy) / CS); cy++) for (let cx = Math.floor((bx0 - ox) / CS); cx <= Math.floor((bx1 - ox) / CS); cx++) {
-          const c = floorChunks.get(cx + ',' + cy); if (c) g.drawImage(c, cx * CS + ox, cy * CS + oy); }
+          const key = cx + ',' + cy;
+          const c = floorChunks.get(key); if (c) g.drawImage(c, cx * CS + ox, cy * CS + oy);
+          const dc = debrisChunks.get(key); if (dc) g.drawImage(dc[0], cx * CS + ox, cy * CS + oy);
+          const bc = bloodChunks.get(key); if (bc) g.drawImage(bc[0], cx * CS + ox, cy * CS + oy);
+        }
         g.restore(); } });
     }
     if (!diorama && cur >= 0 && openRoom[cur]) {                                    // out in the open: the roofs
@@ -1251,22 +1349,34 @@ roomLow = new Int16Array(rooms).fill(32767); for (let k = 0; k < W * Hh; k++) if
       }
     }
     const one = (L, sx, sy, spr) => {
-      if (sx + ox < -L.r * 2 || sx + ox > vw + L.r * 2 || sy + oy < -L.r * 2 || sy + oy > vh + L.r * 2) return;
-      lg.globalAlpha = L.flicker === undefined ? 1 : .82 + .18 * Math.sin(t * 11 + L.flicker) * Math.sin(t * 6.7 + L.flicker * 2.3);
-      lg.drawImage(spr, (sx + ox) / 2 - L.r, (sy + oy) / 2 - L.r);
+      let wx = sx, wy = sy, w = 0;
+      if (gustWind.power > 0 && L.flicker !== undefined) {
+        w = Math.max(0, 1 - Math.hypot(sx - gustWind.sx, sy - gustWind.sy) / gustWind.r) * gustWind.power;
+        wx += w * 9 * Math.sin(t * 26 + L.flicker);
+        wy += w * 4 * Math.cos(t * 19 + L.flicker);
+      }
+      if (wx + ox < -L.r * 2 || wx + ox > vw + L.r * 2 || wy + oy < -L.r * 2 || wy + oy > vh + L.r * 2) return;
+      const baseA = L.flicker === undefined ? 1 : .82 + .18 * Math.sin(t * 11 + L.flicker) * Math.sin(t * 6.7 + L.flicker * 2.3);
+      lg.globalAlpha = Math.max(.08, baseA - w * (.35 + .35 * Math.sin(t * 29 + (L.flicker || 0))));
+      lg.drawImage(spr, (wx + ox) / 2 - L.r, (wy + oy) / 2 - L.r);
     };
-    for (const L of lights) if (showAll || cur < 0 || !L.rooms || L.rooms.includes(cur)) one(L, L.sx, L.sy, L.spr);
+    for (const L of lights) if (!L.out && (showAll || cur < 0 || !L.rooms || L.rooms.includes(cur))) one(L, L.sx, L.sy, L.spr);
     for (const L of dyn) { const key = L.col.join() + ':' + L.r; let s = dynSprites.get(key); if (!s) { s = lightSprite(L.col, L.r); dynSprites.set(key, s); } const [sx, sy] = toScr(L.x, L.y, L.z || 0); one(L, sx, sy, s); }
     lg.globalAlpha = 1; lg.globalCompositeOperation = 'source-over';
     g.save(); g.globalCompositeOperation = 'multiply'; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(lb, 0, 0, w, h, 0, 0, w * 2, h * 2); g.restore();
     if (!extra.lowFx) {                                                                // every flame in view glows
       g.save(); g.globalCompositeOperation = 'lighter';
-      for (const [fx, fy, ph, , rs] of flames) { const x = fx + ox, y = fy + oy; if (x < -14 || x > vw + 14 || y < -14 || y > vh + 14 || (rs && !showAll && cur >= 0 && !rs.includes(cur))) continue;
-        g.globalAlpha = .55 + .2 * Math.sin(t * 9 + ph) * Math.sin(t * 5.3 + ph * 1.7); g.drawImage(halo, Math.round(x - 13), Math.round(y - 13)); }
+      for (const fl of flames) { if (fl.out) continue;
+        const [fx, fy, ph, , rs] = fl;
+        const w = gustWind.power > 0 ? Math.max(0, 1 - Math.hypot(fx - gustWind.sx, fy - gustWind.sy) / gustWind.r) * gustWind.power : 0;
+        const x = fx + ox + w * 7 * Math.sin(t * 26 + ph), y = fy + oy + w * 3 * Math.cos(t * 19 + ph);
+        if (x < -14 || x > vw + 14 || y < -14 || y > vh + 14 || (rs && !showAll && cur >= 0 && !rs.includes(cur))) continue;
+        g.globalAlpha = Math.max(.05, .55 + .2 * Math.sin(t * 9 + ph) * Math.sin(t * 5.3 + ph * 1.7) - w * (.28 + .25 * Math.sin(t * 29 + ph)));
+        g.drawImage(halo, Math.round(x - 13), Math.round(y - 13)); }
       g.restore();
     }
     if (!opt.noFog) for (const L of lights) {                                          // motes drifting in the candlelight
-      if ((L.rooms && !showAll && cur >= 0 && !L.rooms.includes(cur)) || L.col[0] < 200 || L.sx + ox < -20 || L.sx + ox > vw + 20 || L.sy + oy < -20 || L.sy + oy > vh + 20) continue;
+      if (L.out || (L.rooms && !showAll && cur >= 0 && !L.rooms.includes(cur)) || L.col[0] < 200 || L.sx + ox < -20 || L.sx + ox > vw + 20 || L.sy + oy < -20 || L.sy + oy > vh + 20) continue;
       for (let m = 0; m < 3; m++) {
         const ph = (L.flicker || 0) + m * 2.1, u = frac(t * .05 * (1 + m * .3) + ph * .37), x = L.sx + Math.sin(t * .6 + ph) * (10 + m * 5), y = L.sy - u * 40 + 14;
         g.fillStyle = `rgba(255,200,130,${(1 - u) * .55})`; g.fillRect(Math.round(x + ox), Math.round(y + oy), 1, 1);
@@ -1357,7 +1467,26 @@ roomLow = new Int16Array(rooms).fill(32767); for (let k = 0; k < W * Hh; k++) if
     const mid = d.cells.map(cellMid).reduce((a, c) => [a[0] + c[0] / d.cells.length, a[1] + c[1] / d.cells.length], [0, 0]);
     return { open: d.open, x: mid[0], y: mid[1] };
   }
-  function tick(dt) { for (const d of doors) { const t = d.open ? 1 : 0; if (d.p !== t) d.p = d.p < t ? Math.min(t, d.p + dt * 2.4) : Math.max(t, d.p - dt * 2.4); } }
+  const gustWind = { sx: 0, sy: 0, r: 1, power: 0 };
+  function gust(x, y, r, power = 1, snuffChance = 0) {
+    const [gx, gy] = toScr(x, y, 0);
+    gustWind.sx = gx; gustWind.sy = gy; gustWind.r = Math.max(1, r); gustWind.power = Math.max(gustWind.power, power);
+    if (snuffChance > 0) {
+      for (const L of lights) {
+        if (L.flicker === undefined || L.out || Math.hypot(L.sx - gx, L.sy - gy) >= r) continue;
+        if (Math.random() < snuffChance) {
+          L.out = true;
+          for (const fl of flames) {
+            if ((L.cellK !== undefined && fl.cellK === L.cellK) || Math.hypot(fl[0] - L.sx, fl[1] - L.sy) < 18) fl.out = true;
+          }
+        }
+      }
+    }
+  }
+  function tick(dt) {
+    if (gustWind.power > 0) gustWind.power = Math.max(0, gustWind.power - dt * .72);
+    for (const d of doors) { const t = d.open ? 1 : 0; if (d.p !== t) d.p = d.p < t ? Math.min(t, d.p + dt * 2.4) : Math.max(t, d.p - dt * 2.4); }
+  }
   const doorOpen = n => doors[n]?.open;
   // The great window, smashed (by the demon coming in).
   let broken = false;
@@ -1377,6 +1506,6 @@ roomLow = new Int16Array(rooms).fill(32767); for (let k = 0; k < W * Hh; k++) if
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-in'; g.drawImage(mask, 0, 0); g.globalCompositeOperation = 'source-over';
     return { canvas: c, map: (x, y) => { const [sx, sy] = toScr(x, y); return [(sx + ox) * sc, (sy - heightAt(x, y) + oy) * sc]; } };
   }
-  return { ledgeAt, supportAt, outside: () => cur >= 0 && openRoom[cur] === 1, hidden: () => hiddenNow, focus, shownAt, warmFloor, breakWindow, diorama, drawFloor, blood, clearBlood, blocks, lightUp, collide, solidAt, freeNear, prefetch, floorAt, doorNear, toggleDoor, doorOpen, tick, heightAt, rooms: () => rooms,
+  return { ledgeAt, supportAt, outside: () => cur >= 0 && openRoom[cur] === 1, hidden: () => hiddenNow, focus, shownAt, warmFloor, breakWindow, gust, diorama, drawFloor, debris, blood, clearBlood, blocks, lightUp, collide, solidAt, freeNear, prefetch, floorAt, doorNear, toggleDoor, doorOpen, tick, heightAt, rooms: () => rooms,
     _debug: { sprite: (i, j, cut) => sprite(M.block[j * W + i], i, j, j * W + i, cut), feat: (i, j) => wFeat[j * W + i], face: (i, j) => wFace[j * W + i] } };
 }

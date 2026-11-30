@@ -1,8 +1,8 @@
 // Every sound in the game, made on the spot with Web Audio: no files. Blows, flesh, bone, the cries of the ten,
 // the priest's breath, groans and steps, fire. Only what the characters do: no music, no ambience.
 // The browser only lets sound start after a key or a touch, so the context is born on the first one.
-import { synth, utter } from './voice.js?v=7b25778';
-import { BEINGS } from './beings.js?v=7b25778';
+import { synth, utter } from './voice.js?v=323f798';
+import { BEINGS } from './beings.js?v=323f798';
 let ac = null, bus, dry, noiseBuf, brownBuf, enabled = true, testing = false, live = 0;
 try { enabled = localStorage.getItem('sacrimorte_sonido') !== '0'; } catch {}
 const last = {}, waiting = new Set();
@@ -216,6 +216,37 @@ export function roll() {
   noise({ t: t + .4, a: .02, dur: .1, vol: .2, brown: 1, f: 1000, q: 1 });                   // scuffs back up
 }
 export function breath() { if (!ready() || !gate('breath', .8)) return; say('pant', 'padre', 1, .26, 0); }
+export function parry(kind = 'perfect', pan = 0) {
+  if (!ready()) return; const t = ac.currentTime;
+  if (kind === 'raise') {
+    cloth(t, .12, .22, 700, 1800);
+    noise({ t, a: .01, dur: .08, vol: .18, type: 'highpass', f: 1600, pan });
+    return;
+  }
+  if (kind === 'perfect') {
+    [1180, 1760, 2640, 3520].forEach((f, i) => tone({ t, f: f * rnd(.98, 1.02), f2: f * .99, dur: .48 - i * .04, vol: .16 - i * .02, w: i < 2 ? 'triangle' : 'sine', pan }));
+    noise({ t, dur: .06, vol: .55, type: 'highpass', f: 2800, pan });
+    tone({ t, f: 160, f2: 55, dur: .12, vol: .45, pan });
+    return;
+  }
+  tone({ t, f: 140, f2: 52, dur: .11, vol: .5, pan });
+  noise({ t, dur: .09, vol: .35, f: 900, q: 2, pan });
+  tone({ t, f: 820, f2: 640, dur: .09, vol: .12, w: 'triangle', pan });
+}
+export function shove(hit = false, pan = 0) {
+  if (!ready()) return; const t = ac.currentTime;
+  cloth(t, .14, .28, 600, 1600);
+  if (hit) {
+    tone({ t, f: 125, f2: 46, dur: .14, vol: .6, pan });
+    noise({ t, dur: .1, vol: .4, brown: 1, type: 'lowpass', f: 650, pan });
+  } else if (Math.random() < .45) say('effort', 'padre', .5, .24, pan);
+}
+export function heal(pan = 0) {
+  if (!ready()) return; const t = ac.currentTime;
+  noise({ t, dur: .04, vol: .18, type: 'highpass', f: 2200, pan });
+  tone({ t, f: 190, f2: 280, dur: .08, vol: .2, w: 'triangle', pan });
+  [523, 659, 784].forEach((f, i) => tone({ t: t + .04 + i * .06, f, f2: f * 1.02, dur: .35, vol: .14, w: i ? 'sine' : 'triangle', pan }));
+}
 // The crucifix raised: he calls out once.
 let crossWas = false;
 export function crossOn(on) {

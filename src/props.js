@@ -10,7 +10,7 @@
 // A thing several cells wide is drawn cell by cell (each cell a sprite sorted with the characters).
 // Rotation: 0 as defined (the front looks south, +y), 1 front west, 2 front north, 3 front east.
 
-import { GY, DH, ZS, thinUp } from './view.js?v=7b25778';
+import { GY, DH, ZS, thinUp } from './view.js?v=323f798';
 
 const clamp8 = v => v < 0 ? 0 : v > 255 ? 255 : v | 0;
 const hash = (a, b, c = 0) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1440662683); h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
@@ -38,7 +38,7 @@ const R = {
   iron: ramp([70, 64, 78], 6), wax: ramp([232, 222, 200], 4, [255, 248, 230]), paper: ramp([226, 214, 186], 4), leather: ramp([116, 64, 40], 6),
   purple: ramp([104, 46, 120], 6), green: ramp([58, 92, 50], 6, [200, 230, 150]), autumn: ramp([150, 66, 38], 6, [250, 178, 92]), darkgreen: ramp([34, 66, 44], 6, [130, 186, 124]), palegreen: ramp([96, 128, 62], 6, [214, 234, 150]), bark: ramp([88, 62, 44], 5), water: ramp([50, 80, 120], 5, [170, 210, 255]),
   straw: ramp([182, 150, 88], 5), sack: ramp([158, 132, 92], 5), soot: ramp([40, 34, 38], 4), copper: ramp([168, 96, 56], 6), bronze: ramp([140, 106, 64], 6),
-  blue: ramp([56, 78, 140], 6), pipe: ramp([176, 176, 190], 7, [255, 255, 255]),
+  blue: ramp([56, 78, 140], 6), pew: ramp([66, 40, 32], 7), pipe: ramp([176, 176, 190], 7, [255, 255, 255]),
 };
 const T = (f, g) => g;                                   // (for readability below)
 const planks = (step = 5, dark = .72) => (f, U, V, s) => {     // boards with dark seams; their grain
@@ -73,19 +73,34 @@ export const MAT = {
     const C = [[132, 34, 40], [52, 70, 120], [150, 120, 60], [58, 96, 58], [110, 70, 46], [86, 48, 104], [170, 150, 120]][Math.floor(h * 7)];
     const k = (Math.floor(U * 10 / 2.6) % 10 === 0 ? .6 : 1) * (sh === top ? 1.2 : 1); return { c: C.map(v => v * k) }; } },
   // The end of a pew, a cross carved into it (shows on the face toward the camera).
-  pewend: { r: R.dark, tex: (f, U, V) => {
+  pewend: { r: R.pew, tex: (f, U, V) => {
     if (f === 'T') return 1.1; const u = U % 20;
     const cross = (Math.abs(u - 10) < 1.2 && V > 6 && V < 20) || (Math.abs(V - 10) < 1.1 && Math.abs(u - 10) < 4.4);
     const rim = (Math.abs(u - 10) < 2.3 && V > 5 && V < 21) || (Math.abs(V - 10) < 2.2 && Math.abs(u - 10) < 5.5);
     return cross ? .55 : rim ? 1.16 : 1; } },
   rug: { r: R.red, tex: (f, U, V) => { const u = (U % 60 + 60) % 60, v = (V % 40 + 40) % 40, e = Math.min(u, v, 60 - u, 40 - v);
     return e < 2 ? { c: [168, 128, 60] } : e < 5 ? .62 : (Math.abs(u - 30) + Math.abs(v - 20)) % 10 < 2 ? { c: [168, 128, 60] } : 1; } },
+  // A violet rug for the nave: a gold border, a band of small diamonds, a rosette in its middle, the weave showing.
+  rugv: { r: R.purple, span: 1, tex: (f, U, V) => { const u = U - 1, v = V - 1, e = Math.min(u, v, 56 - u, 36 - v), w = ((U | 0) + (V | 0)) & 1 ? .92 : 1, c = k => ({ c: k.map(x => x * w) });
+    if (e < 1) return c([40, 16, 30]); if (e < 2.6) return c([160, 120, 58]); if (e < 3.4) return c([40, 16, 30]);
+    if (e < 6.5) return c(((u + v) | 0) % 4 < 2 ? [104, 26, 44] : [56, 22, 50]);                       // a band of small checks
+    if (e < 7.3) return c([136, 100, 48]);
+    const d = Math.abs(u - 28) + Math.abs(v - 18) * 1.4; if (d < 2.5) return c([184, 140, 66]); if (d < 4) return c([40, 16, 30]); if (d < 9) return c((d | 0) % 3 ? [112, 30, 52] : [160, 120, 58]); if (d < 10) return c([40, 16, 30]);
+    return c(((u - v + 80) | 0) % 6 === 0 || ((u + v) | 0) % 6 === 0 ? [74, 32, 70] : [58, 24, 62]); } },
+  // The back of a pew: a run of little pointed arches carved into it, a moulding along its top.
+  pewback: { r: R.pew, tex: (f, U, V) => {
+    if (f === 'T') return 1.08; if (V < 2) return 1.14;
+    const u = (U % 10 + 10) % 10 - 5, a = Math.abs(u), top = V - 5;
+    const inArch = V > 4 && V < 15 && a < 3 && (top > 2 || a < 3 - (2 - top) * 1.3);
+    const rim = V > 3 && V < 16 && a < 4 && (top > 1 || a < 4 - (1 - top) * 1.3);
+    return inArch ? (u < -1.8 ? .6 : .76) : rim ? 1.16 : 1; } },
 };
 // A banner's cloth: red or violet, a gold cross on the face toward the camera.
 const bannerCloth = r => ({ r, tex: (f, U, V) => {
   if (f === 'T') return .8; const u = (U % 20 + 20) % 20;
   if ((Math.abs(u - 10) < 1.2 && V > 6 && V < 26) || (Math.abs(V - 12) < 1.1 && Math.abs(u - 10) < 4.5)) return { c: [214, 170, 72] };
   if (V < 2 || (V > 28 && V < 30)) return { c: [176, 138, 60] }; return .9 + .12 * Math.sin(u * .9); } });
+MAT.pewwood = { r: R.pew, tex: planks(5) };
 MAT.bannerred = bannerCloth(R.red); MAT.bannerpurple = bannerCloth(R.purple);
 
 // ---------------------------------------------------------------- the furniture
@@ -110,12 +125,13 @@ const rows = (n, f) => Array.from({ length: n }, (_, i) => f(i)).flat();
 // A turned stem: base, knops, a cup on top.
 const stem = (x, y, z0, z1, r, m) => [C(x, y, r * 2.4, z0, z0 + 2, m, r * 2), C(x, y, r, z0 + 2, z1, m), C(x, y, r * 1.8, z0 + (z1 - z0) * .3, z0 + (z1 - z0) * .3 + 2, m), C(x, y, r * 1.6, z0 + (z1 - z0) * .7, z0 + (z1 - z0) * .7 + 2, m)];
 export const PROPS = {
-  // A pew: seat, backrest with its rail, carved ends rounded at the top; a kneeler bar in front.
+  // A pew of dark wood: seat, a backrest carved with little arches under its rail, carved ends rounded at the top and
+  // crowned with a finial; a kneeler bar in front.
   pew: { fp: [6, 1], shapes: [
-    [.12, .2, 8, 5.88, .7, 11, 'oak'], [.12, .22, 0, 5.88, .3, 8, 'darkwood'],
-    [.12, .7, 8, 5.88, .82, 25, 'oak'], [.1, .66, 25, 5.9, .86, 27, 'darkwood'],
-    [.12, .04, 2, 5.88, .12, 4, 'darkwood'],
-    ...[0, 5.86].flatMap(x => [[x, .1, 0, x + .14, .9, 24, 'pewend'], [x, .16, 24, x + .14, .84, 27, 'pewend'], [x, .28, 27, x + .14, .72, 29, 'pewend']])] },
+    [.12, .2, 8, 5.88, .7, 11, 'pewwood'], [.12, .22, 0, 5.88, .3, 8, 'pewwood'],
+    [.12, .7, 8, 5.88, .82, 25, 'pewback'], [.1, .66, 25, 5.9, .86, 27, 'pewwood'],
+    [.12, .04, 2, 5.88, .12, 4, 'pewwood'],
+    ...[0, 5.86].flatMap(x => [[x, .1, 0, x + .14, .9, 24, 'pewend'], [x, .16, 24, x + .14, .84, 27, 'pewend'], [x, .28, 27, x + .14, .72, 29, 'pewend'], C(x + .07, .5, .07, 29, 33, 'pewwood', .02)])] },
   // The high altar: a marble table on a moulded plinth, white cloth hanging down the front, a red frontal with gold
   // edging, the tabernacle, the crucifix, six candlesticks.
   altar: { fp: [6, 2], shapes: [
@@ -123,7 +139,8 @@ export const PROPS = {
     [.12, 1.82, 22, 5.88, 1.86, 30, 'linen'], [.45, 1.6, 5, 5.55, 1.66, 24, 'red'], [.45, 1.6, 22, 5.55, 1.68, 24, 'gold'], [.45, 1.6, 5, 5.55, 1.68, 7, 'gold'],
     [2.8, 1.6, 9, 3.2, 1.68, 20, 'gold'], [2.6, 1.6, 13, 3.4, 1.68, 15, 'gold'],
     [2.5, .45, 30, 3.5, 1.1, 46, 'gold'], [2.6, .5, 46, 3.4, 1.05, 48, 'gold'], [2.88, 1.1, 34, 3.12, 1.12, 44, 'red'],
-    C(3, .7, .05, 48, 86, 'gold'), [2.7, .66, 72, 3.3, .74, 75, 'gold'],
+    C(3, .7, .1, 48, 52, 'gold', .06), C(3, .7, .055, 52, 100, 'gold'), [2.6, .65, 82, 3.4, .75, 86, 'gold'], C(3, .7, .09, 100, 103, 'gold', .02),
+    C(2.6, .7, .07, 82, 86, 'gold', .07), C(3.4, .7, .07, 82, 86, 'gold', .07),
     ...[.7, 1.4, 2.1, 3.9, 4.6, 5.3].flatMap(x => [...stem(x, .75, 30, 40, .035, 'brass'), ...candle(x, .75, 40, 16)])],
     lights: [[1.4, .8, 58, [255, 170, 80], 70], [4.6, .8, 58, [255, 170, 80], 70], [3, .8, 60, [255, 190, 110], 60]] },
   // The bishop's chair behind the altar: tall back with a gold finial, red cushions.
@@ -250,8 +267,51 @@ export const PROPS = {
     C(1.5, 1.5, .1, 35, 44, 'pale', .07), C(1.5, 1.5, .18, 44, 47, 'pale', .2), C(1.5, 1.5, .07, 47, 52, 'pale', .01)] },
   // In the library: a rug on the boards, a globe on its stand.
   rug: { fp: [3, 2], solid: false, shapes: [[.05, .05, 0, 2.95, 1.95, .8, 'rug']] },
+  rugv: { fp: [3, 2], solid: false, shapes: [[.05, .05, 0, 2.95, 1.95, .8, 'rugv']] },
+  // Indoors, potted: 3D stone planter with a clipped topiary shrub, and a 3D bronze sanctuary urn with altar flowers.
+  planter: { fp: [1, 1], shapes: [
+    [.24, .24, 0, .76, .76, 3, 'stone'], C(.5, .5, .14, 3, 6, 'stone', .14), C(.5, .5, .24, 6, 16, 'pale', .04),
+    C(.5, .5, .28, 16, 20, 'stone'), C(.5, .5, .21, 18, 21, 'darkwood'), C(.5, .5, .04, 20, 26, 'darkwood'),
+    ...ball(.5, .5, 31, .28, 1.05, 'darkleaf'), ...ball(.44, .46, 33, .22, 1, 'leaf'), ...ball(.57, .54, 32, .2, 1, 'leaf'),
+    ...ball(.5, .5, 39, .18, 1, 'paleleaf')] },
+  flowerurn: { fp: [1, 1], shapes: [
+    C(.5, .5, .18, 0, 2, 'bronze', .04), C(.5, .5, .1, 2, 5, 'bronze', .12), C(.5, .5, .24, 5, 14, 'bronze', .03),
+    C(.5, .5, .26, 14, 17, 'bronze', .02), C(.5, .5, .27, 16, 18, 'gold'), C(.5, .5, .21, 17, 19, 'darkwood'),
+    ...ball(.5, .5, 22, .22, .75, 'darkleaf'), ...ball(.45, .52, 24, .16, .8, 'leaf'), ...ball(.56, .47, 24, .15, .8, 'leaf'),
+    ...stem(.42, .44, 21, 29, .025, 'darkleaf'), C(.42, .44, .06, 28, 31, 'linen'), C(.42, .44, .025, 30, 32, 'gold'),
+    ...stem(.58, .46, 21, 30, .025, 'darkleaf'), C(.58, .46, .06, 29, 32, 'red'), C(.58, .46, .025, 31, 33, 'gold'),
+    ...stem(.48, .58, 21, 31, .025, 'darkleaf'), C(.48, .58, .065, 30, 33, 'linen'), C(.48, .58, .025, 32, 34, 'gold'),
+    ...stem(.54, .55, 21, 28, .025, 'darkleaf'), C(.54, .55, .055, 27, 30, 'red'), C(.54, .55, .02, 29, 31, 'gold')] },
   globe: { fp: [1, 1], shapes: [C(.5, .5, .16, 0, 3, 'darkwood', .1), C(.5, .5, .03, 3, 16, 'darkwood'), C(.5, .5, .16, 16, 20, 'globe', .26), C(.5, .5, .27, 20, 28, 'globe'), C(.5, .5, .26, 28, 32, 'globe', .12), [.2, .47, 23, .8, .53, 25, 'brass']] },
   stairs: { fp: [3, 3], shapes: rows(10, i => { const a = i / 10 * Math.PI * 2; const x = 1.5 + Math.cos(a) * .8, y = 1.5 + Math.sin(a) * .8; return [[x - .45, y - .45, 0, x + .45, y + .45, 6 + i * 9, 'stone']]; }).concat([C(1.5, 1.5, .22, 0, 100, 'stone')]) },
+  // ---- the nave's furnishings
+  // A wrought-iron candle tree on three feet: a tray of six candles, three above it, one at the top.
+  candletree: { fp: [1, 1], shapes: [C(.5, .5, .22, 0, 2, 'iron', .16), ...[[.28, .32], [.72, .32], [.5, .76]].map(([x, y]) => C(x, y, .06, 0, 3, 'iron', .03)),
+    ...stem(.5, .5, 2, 60, .035, 'iron'), C(.5, .5, .38, 38, 40, 'iron', .4),
+    ...rows(6, i => { const a = i / 6 * Math.PI * 2, x = .5 + Math.cos(a) * .32, y = .5 + Math.sin(a) * .32; return [C(x, y, .05, 40, 42, 'brass', .06), ...candle(x, y, 42, 8, .04)]; }),
+    C(.5, .5, .22, 52, 54, 'iron', .22), ...rows(3, i => { const a = (i + .5) / 3 * Math.PI * 2, x = .5 + Math.cos(a) * .17, y = .5 + Math.sin(a) * .17; return [...candle(x, y, 54, 7, .04)]; }),
+    C(.5, .5, .06, 60, 62, 'brass', .08), ...candle(.5, .5, 62, 10, .05)],
+    lights: [[.5, .5, 58, [255, 160, 72], 78]] },
+  // A stone urn on a plinth: pale stone banded in gold, two handles, a lid with a gold knob.
+  urn: { fp: [1, 1], shapes: [[.18, .18, 0, .82, .82, 4, 'stone'], [.24, .24, 4, .76, .76, 18, 'pale'], [.18, .18, 18, .82, .82, 21, 'stone'],
+    C(.5, .5, .14, 21, 23, 'pale', .1), C(.5, .5, .08, 23, 25, 'pale', .2), C(.5, .5, .2, 25, 28, 'pale', .31), C(.5, .5, .31, 28, 34, 'pale', .29), C(.5, .5, .32, 30, 31.5, 'gold'),
+    C(.5, .5, .29, 34, 38, 'pale', .13), C(.5, .5, .12, 38, 40, 'pale', .2), C(.5, .5, .2, 40, 42, 'pale', .18), C(.5, .5, .06, 42, 47, 'gold', .02),
+    [.12, .46, 31, .19, .54, 37, 'pale'], [.81, .46, 31, .88, .54, 37, 'pale']] },
+  // A holy-water stoup: a shell of pale stone on a slender shaft.
+  stoup: { fp: [1, 1], shapes: [[.22, .22, 0, .78, .78, 3, 'stone'], C(.5, .5, .1, 3, 17, 'pale', .08), C(.5, .5, .14, 17, 19, 'pale', .22), C(.5, .5, .24, 19, 25, 'pale', .4), C(.5, .5, .4, 25, 26, 'pale'),
+    C(.5, .5, .32, 25.6, 26.3, 'water')] },
+  // A standing iron lamp: a lantern caged in iron on a tall rod.
+  ironlamp: { fp: [1, 1], shapes: [C(.5, .5, .18, 0, 3, 'iron', .12), C(.5, .5, .035, 3, 56, 'iron'), C(.5, .5, .07, 28, 30, 'iron'),
+    C(.5, .5, .14, 56, 58, 'iron', .15), C(.5, .5, .12, 58, 68, 'lantern', .13), C(.5, .5, .16, 68, 70, 'iron', .08), C(.5, .5, .05, 70, 75, 'iron', .01)],
+    lights: [[.5, .5, 64, [255, 176, 96], 72]] },
+  // A small ceremonial table: a red cloth hanging over it, a gold chalice and a candle.
+  ctable: { fp: [1, 1], shapes: [[.22, .22, 0, .78, .78, 3, 'darkwood'], C(.5, .5, .07, 3, 16, 'darkwood'), [.12, .12, 16, .88, .88, 19, 'darkwood'],
+    [.1, .1, 19, .9, .9, 20, 'linen'], [.1, .88, 11, .9, .92, 20, 'linen'], [.88, .1, 11, .92, .9, 20, 'linen'], [.3, .9, 8, .7, .93, 20, 'red'], [.3, .9, 8, .7, .94, 9.5, 'gold'],
+    C(.36, .4, .07, 20, 21, 'gold', .03), C(.36, .4, .025, 21, 24, 'gold'), C(.36, .4, .05, 24, 28, 'gold', .08),
+    ...stem(.64, .6, 20, 24, .025, 'brass'), ...candle(.64, .6, 24, 7)], lights: [[.64, .6, 34, [255, 160, 70], 44]] },
+  // A processional cross of gold on a stone foot.
+  crossstand: { fp: [1, 1], shapes: [[.24, .24, 0, .76, .76, 4, 'stone'], [.32, .32, 4, .68, .68, 8, 'pale'], C(.5, .5, .05, 8, 12, 'gold', .035), C(.5, .5, .035, 12, 70, 'gold'),
+    C(.5, .5, .06, 46, 49, 'gold'), [.46, .46, 68, .54, .54, 92, 'gold'], [.3, .46, 80, .7, .54, 84, 'gold'], C(.3, .5, .05, 80, 84, 'gold'), C(.7, .5, .05, 80, 84, 'gold'), C(.5, .5, .06, 92, 95, 'gold', .02)] },
 };
 
 // ---------------------------------------------------------------- turning
@@ -325,7 +385,7 @@ export function renderShapes(shapes, H, opt = {}) {
       const [s, f, u, v, z, nx, ny] = h, m = s[6], M = MAT[m] || MAT.stone;
       if (opt.color) { const o = opt.color(h, x, y); if (o === null) continue; if (o) { col = o; mat = M; break; } }
       if (M.emit) { col = M.emit(f, (f === 'R' ? v : u) * 20, f === 'T' ? v * 20 : s[5] - z, opt.seed || 0); mat = M; break; }
-      const U = (f === 'R' || (f === 'C' && nx > ny)) ? v * 20 : u * 20, V = f === 'T' ? v * 20 : (s[0] === 'C' ? s[5] : s[5]) - z;
+      const sp = M.span && s[0] !== 'C', U = (f === 'R' || (f === 'C' && nx > ny)) ? (v - (sp ? s[1] : 0)) * 20 : (u - (sp ? s[0] : 0)) * 20, V = f === 'T' ? (v - (sp ? s[1] : 0)) * 20 : (s[0] === 'C' ? s[5] : s[5]) - z;
       let t = M.tex ? M.tex(f, U, V, opt.seed || 0) : 1, L = faceLight(f, nx, ny);
       if (f !== 'T' && z - (s[0] === 'C' ? s[4] : s[2]) < 2 && (s[0] === 'C' ? s[4] : s[2]) <= .5) L *= .72;   // contact shadow at the floor
       if (f === 'T' && s[0] !== 'C' && (u - s[0] < .05 || v - s[1] < .05)) L *= 1.1;              // a lit edge

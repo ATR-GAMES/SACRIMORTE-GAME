@@ -3,8 +3,8 @@
 // one bandaged, bloodied hand. He is built from ellipsoids on a small skeleton (IK legs, FK arms), posed per frame and
 // handed to the raster to become pixels. Every one of the eight facings is drawn for real (none mirrored), so the
 // bandaged hand and the rosary always stay on his left.
-import { renderSprite, hash, M } from './raster.js?v=7b25778';
-import { WEAPONS } from './weapons.js?v=7b25778';
+import { renderSprite, hash, M } from './raster.js?v=323f798';
+import { WEAPONS } from './weapons.js?v=323f798';
 
 const { sin, cos, sqrt, PI, abs, max, min, atan2, hypot, ceil } = Math;
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -241,12 +241,23 @@ export function build(P, facing) {
   }
 
   // Crucifix held up in the right hand.
-  if (P.prop === 'cross') {
+  if (P.prop === 'cross' || P.prop === 'mass') {
     const Z = nrm(U([.35, 0, 1])), Y = nrm(U([0, 1, 0])), X = nrm(crs(Y, Z)), Y2 = crs(Z, X), h = hands[-1];
     E(add(h, mul(Z, 4.2)), [X, Y2, Z], [.95, .95, 6.6], 'silver');
     E(add(h, mul(Z, 7.4)), [X, Y2, Z], [.95, 3.4, .95], 'silver');
     E(add(h, mul(Z, -2.4)), [X, Y2, Z], [.7, .7, 1.2], 'wood');
     decals.push({ p: add(add(h, mul(Z, 7.4)), mul(X, .95)), n: X, key: 'gold', l: 4, tol: 2.2, face: 0 });
+  }
+  // Open Bible held in the left hand.
+  if (P.prop === 'mass' || P.prop === 'bible') {
+    const X = nrm(U([.85, 0, -.5])), Y = nrm(U([0, 1, 0])), Z = crs(X, Y), h = add(hands[1], mul(Z, 1.5));
+    E(add(h, mul(Z, -.55)), [X, Y, Z], [3.1, 4.1, .55], 'wood');
+    E(add(h, mul(Z, -.5)), [X, Y, Z], [3.15, .5, .65], 'gold');
+    for (const s of [1, -1]) {
+      const Yp = nrm(add(Y, mul(Z, .32 * s))), Zp = crs(X, Yp);
+      E(add(h, add(mul(Y, 1.85 * s), mul(Z, .25))), [X, Yp, Zp], [2.75, 1.8, .35], 'wax');
+    }
+    decals.push({ p: add(h, add(mul(X, 2.2), mul(Z, .5))), n: Z, key: 'gold', l: 4, tol: 2.2, face: 0 });
   }
 
   // Stole: round the back of the neck, down the chest, then hanging free over the skirt.
@@ -380,6 +391,30 @@ export const ANIMS = {
     const hold = (tr) => P_({ pel: [0, 0, 28.6], lean: -.04, head: [-.08, -.1, 0], armR: [1.68 + tr, .02, .22 - tr], armL: [1.25, -.15, 1.75], footR: [3.5, .3, 2.6, 0], footL: [-3, .4, 2.6, .25], prop: 'cross', drag: -.5 });
     return [P_({ lean: .05, armR: [1.0, .1, 1.4], armL: [.6, 0, 1.0], prop: 'cross' }), hold(.06), hold(0), hold(.03)][i];
   } },
+  parry: { n: 5, fps: 11, loop: false, pose: i => [
+    // 0: snap up into brace
+    P_({ pel: [-.5, 0, 28.4], lean: -.06, twist: -.22, head: [.08, .12, -.04], armL: [1.15, -.38, 1.55], armR: [1.05, -.32, 1.65], footL: [3.2, .55, 2.6, 0], footR: [-3.2, .45, 2.6, .2], flare: .6, drag: -.4 }),
+    // 1: peak active parry (arms crossed high in front of face/chest)
+    P_({ pel: [-1.2, 0, 27.6], lean: -.14, twist: -.32, head: [.14, .18, -.06], armL: [1.55, -.48, 1.85], armR: [1.45, -.42, 1.95], footL: [3.8, .6, 2.6, 0], footR: [-3.8, .5, 2.6, .25], flare: .9, drag: -.8 }),
+    // 2: held guard brace
+    P_({ pel: [-1.0, 0, 27.9], lean: -.12, twist: -.28, head: [.12, .15, -.05], armL: [1.5, -.46, 1.82], armR: [1.42, -.4, 1.9], footL: [3.6, .58, 2.6, 0], footR: [-3.6, .48, 2.6, .22], flare: .8, drag: -.6 }),
+    // 3: deflect / shove outward
+    P_({ pel: [.6, 0, 28.8], lean: .14, twist: .24, head: [.02, -.12, 0], armL: [1.35, .15, .95], armR: [1.35, .18, .9], footL: [4.2, .5, 2.6, 0], footR: [-3.8, .4, 2.6, .25], flare: 1.0, drag: .6 }),
+    // 4: recover toward stand
+    P_({ pel: [-.2, 0, 29.4], lean: .04, twist: -.06, head: [.08, .04, 0], armL: [.55, -.1, .75], armR: [.5, -.08, .8], footL: [1.8, .42, 2.6, 0], footR: [-1.6, .38, 2.6, .1], flare: .3 }),
+  ][i] },
+  shove: { n: 5, fps: 13, loop: false, pose: i => [
+    // 0: coil back, palms/arms pulled to chest
+    P_({ pel: [-1.0, 0, 28.6], lean: -.08, head: [.08, 0, 0], armL: [.7, -.25, 1.85], armR: [.7, -.25, 1.85], footL: [1.5, .5, 2.6, 0], footR: [-2.5, .45, 2.6, .15], flare: .5, drag: -.6 }),
+    // 1: step in hard, driving forward
+    P_({ pel: [1.5, 0, 27.8], lean: .28, head: [-.05, 0, 0], armL: [1.45, -.1, .85], armR: [1.45, -.1, .85], footL: [5.5, .55, 2.6, 0], footR: [-4.5, .45, 2.6, .35], flare: 1.0, drag: 1.4 }),
+    // 2: full extension shove (impact frame)
+    P_({ pel: [2.4, 0, 27.4], lean: .42, head: [-.1, 0, 0], armL: [1.65, .05, .15], armR: [1.65, .05, .15], footL: [6.8, .55, 2.6, 0], footR: [-5.5, .45, 2.6, .45], flare: 1.3, drag: 2.2 }),
+    // 3: follow-through
+    P_({ pel: [2.0, 0, 27.8], lean: .34, head: [-.05, 0, 0], armL: [1.55, .1, .3], armR: [1.55, .1, .3], footL: [6.0, .5, 2.6, 0], footR: [-4.8, .4, 2.6, .35], flare: 1.0, drag: 1.5 }),
+    // 4: recover to stance
+    P_({ pel: [.5, 0, 29.2], lean: .14, head: [.04, 0, 0], armL: [.6, .1, .8], armR: [.6, .1, .8], footL: [2.5, .4, 2.6, 0], footR: [-2.0, .35, 2.6, .15], flare: .4 }),
+  ][i] },
   pray: { n: 6, fps: 6, loop: false, pose: i => {
     if (i < 3) return mixP(STAND, KNEEL, [.15, .55, 1][i]);
     const b = sin((i - 3) / 3 * TAU); return mixP(KNEEL, P_({ ...KNEEL, head: [.82, 0, 0], lean: .16 }), .5 + .5 * b);
@@ -427,16 +462,80 @@ export const SW = 144, SH = 136, OX = 72, OY = 96;
 // fall: thrown back by the blast onto the floor; cower: sitting there, an arm up against what he sees; rise: back up.
 const SITF = { pel: [-3.5, 0, 9.5], lean: -.55, footL: [10, .9, 2.6, 0], footR: [7, -.4, 4, .5], armL: [-1.1, .5, .25], armR: [-1.0, .5, .3], flare: 2, flareFwd: 2.5, ground: true };
 export const CINE = {
-  fall: { n: 3, fps: 7, pose: i => [
-    P_({ pel: [-2, 0, 28.5], lean: -.5, head: [-.55, 0, 0], armL: [1.5, .7, .9], armR: [1.6, .6, 1.0], footR: [-5, .3, 2.6, 0], drag: -3 }),
-    P_({ pel: [-4, 0, 20], lean: -.7, head: [-.4, 0, 0], armL: [.6, .9, .4], armR: [.7, .9, .4], footL: [5, .4, 7, .5], footR: [-2, .3, 2.6, 0], drag: -4, flare: 1.5 }),
-    P_({ ...SITF, head: [-.3, 0, 0] }),
+  mass: { n: 16, fps: 6, loop: true, pose: i => [
+    // 0-4: steady posture, reading solemnly from the open Bible in left hand
+    P_({ prop: 'mass', pel: [0, 0, 29.4], lean: .09, head: [.22, -.04, 0], armL: [.76, -.28, 1.15], armR: [.82, .16, 1.05] }),
+    P_({ prop: 'mass', pel: [0, 0, 29.4], lean: .09, head: [.24, -.01, 0], armL: [.77, -.28, 1.15], armR: [.83, .16, 1.05] }),
+    P_({ prop: 'mass', pel: [0, 0, 29.4], lean: .09, head: [.24, .03, 0], armL: [.76, -.28, 1.15], armR: [.84, .17, 1.04] }),
+    P_({ prop: 'mass', pel: [0, 0, 29.4], lean: .09, head: [.2, .01, 0], armL: [.76, -.28, 1.15], armR: [.88, .18, 1.0] }),
+    P_({ prop: 'mass', pel: [0, 0, 29.4], lean: .09, head: [.1, 0, 0], armL: [.75, -.28, 1.14], armR: [1.05, .2, .9] }),
+    // 5-7: lifts gaze to the congregation & smoothly raises crucifix high in blessing
+    P_({ prop: 'mass', pel: [0, 0, 29.4], lean: .09, head: [-.02, 0, 0], armL: [.74, -.29, 1.14], armR: [1.35, .22, .72] }),
+    P_({ prop: 'mass', pel: [0, 0, 29.4], lean: .09, head: [-.05, 0, 0], armL: [.74, -.29, 1.14], armR: [1.75, .23, .56] }),
+    P_({ prop: 'mass', pel: [0, 0, 29.4], lean: .09, head: [-.04, 0, 0], armL: [.74, -.29, 1.14], armR: [2.05, .22, .45] }),
+    // 8-12: smooth Sign of the Cross benediction (down, left, right, center)
+    P_({ prop: 'mass', pel: [0, 0, 29.4], lean: .09, head: [.0, 0, 0], armL: [.75, -.29, 1.14], armR: [1.45, .12, .75] }),
+    P_({ prop: 'mass', pel: [0, 0, 29.4], lean: .09, head: [.02, .03, 0], armL: [.75, -.29, 1.14], armR: [1.55, .38, .68] }),
+    P_({ prop: 'mass', pel: [0, 0, 29.4], lean: .09, head: [.02, -.03, 0], armL: [.75, -.29, 1.14], armR: [1.55, -.22, .72] }),
+    P_({ prop: 'mass', pel: [0, 0, 29.4], lean: .09, head: [.02, 0, 0], armL: [.75, -.29, 1.14], armR: [1.45, .14, .78] }),
+    P_({ prop: 'mass', pel: [0, 0, 29.4], lean: .09, head: [.06, 0, 0], armL: [.75, -.28, 1.15], armR: [1.22, .16, .88] }),
+    // 13-15: lowers crucifix gently back to reading posture
+    P_({ prop: 'mass', pel: [0, 0, 29.4], lean: .09, head: [.14, -.02, 0], armL: [.76, -.28, 1.15], armR: [1.0, .16, .96] }),
+    P_({ prop: 'mass', pel: [0, 0, 29.4], lean: .09, head: [.19, -.03, 0], armL: [.76, -.28, 1.15], armR: [.88, .16, 1.02] }),
+    P_({ prop: 'mass', pel: [0, 0, 29.4], lean: .09, head: [.21, -.04, 0], armL: [.76, -.28, 1.15], armR: [.83, .16, 1.05] }),
   ][i] },
-  cower: { n: 2, fps: 7, pose: i => P_({ ...SITF, lean: -.42 + .03 * i, head: [-.32 + .04 * i, .05 * i, 0], armR: [2.0, .15, 1.8], armL: [-1.0, .5, .25] }) },
-  rise: { n: 3, fps: 5, pose: i => [
-    P_({ ...SITF, lean: .2, pel: [-1, 0, 12], head: [.2, 0, 0], armL: [.6, .4, .4], armR: [.6, .4, .4] }),
-    P_({ pel: [-1, 0, 16.5], lean: .2, head: [.4, 0, 0], footL: [6.5, .3, 2.6, 0], footR: [-12, .2, 2.0, 1.35], armL: [.3, .3, .3], armR: [.5, .2, .4] }),
-    P_({ pel: [0, 0, 29], lean: .15, head: [.1, 0, 0] }),
+  alarm: { n: 6, fps: 8, loop: false, pose: i => [
+    P_({ prop: 'mass', pel: [0, 0, 29.4], lean: .09, head: [.05, 0, 0], armL: [.76, -.28, 1.15], armR: [1.0, .18, .95] }),
+    P_({ prop: 'mass', pel: [0, 0, 29.4], lean: .07, head: [-.1, .08, 0], armL: [.74, -.26, 1.16], armR: [.92, .24, .98] }),
+    P_({ prop: 'mass', pel: [0, 0, 29.4], lean: .06, head: [-.2, .12, 0], armL: [.72, -.25, 1.18], armR: [.86, .3, 1.02] }),
+    P_({ prop: 'mass', pel: [0, 0, 29.4], lean: .05, head: [-.24, -.08, 0], armL: [.7, -.24, 1.18], armR: [.84, .34, 1.04] }),
+    P_({ prop: 'mass', pel: [0, 0, 29.4], lean: .05, head: [-.26, -.02, 0], armL: [.68, -.23, 1.2], armR: [.85, .36, 1.04] }),
+    P_({ prop: 'mass', pel: [0, 0, 29.4], lean: .05, head: [-.28, 0, 0], armL: [.68, -.22, 1.2], armR: [.86, .38, 1.04] }),
+  ][i] },
+  pickup: { n: 12, fps: 6, loop: false, pose: i => [
+    // 0-3: bends/kneels forward reaching both empty hands down to the stone floor
+    P_({ pel: [0, 0, 28], lean: .25, head: [.3, 0, 0], armL: [.65, -.15, .6], armR: [.65, .15, .6], footL: [1.5, .4, 2.6, 0], footR: [-1.5, .4, 2.6, 0] }),
+    P_({ pel: [0, 0, 23], lean: .44, head: [.42, 0, 0], armL: [.95, -.2, .35], armR: [.95, .2, .35], footL: [2.5, .45, 2.6, 0], footR: [-2.0, .45, 2.6, 0] }),
+    P_({ pel: [0, 0, 18.5], lean: .54, head: [.48, 0, 0], armL: [1.15, -.25, .2], armR: [1.15, .25, .2], footL: [3.2, .5, 2.6, 0], footR: [-2.4, .5, 2.6, 0] }),
+    P_({ pel: [0, 0, 17], lean: .56, head: [.5, 0, 0], armL: [1.22, -.28, .15], armR: [1.22, .28, .15], footL: [3.4, .5, 2.6, 0], footR: [-2.5, .5, 2.6, 0] }),
+    // 4-8: grasps fallen Bible & Cross and rises steadily upright
+    P_({ prop: 'mass', pel: [0, 0, 17.5], lean: .5, head: [.44, 0, 0], armL: [1.1, -.28, .4], armR: [1.1, .28, .4], footL: [3.2, .5, 2.6, 0], footR: [-2.4, .5, 2.6, 0] }),
+    P_({ prop: 'mass', pel: [0, 0, 20.5], lean: .38, head: [.34, 0, 0], armL: [.98, -.28, .7], armR: [.98, .26, .7], footL: [2.6, .45, 2.6, 0], footR: [-2.0, .45, 2.6, 0] }),
+    P_({ prop: 'mass', pel: [0, 0, 24.5], lean: .26, head: [.24, 0, 0], armL: [.88, -.28, .92], armR: [.9, .24, .88], footL: [1.8, .4, 2.6, 0], footR: [-1.5, .4, 2.6, 0] }),
+    P_({ prop: 'mass', pel: [0, 0, 27.8], lean: .15, head: [.16, 0, 0], armL: [.8, -.28, 1.08], armR: [.95, .22, .92], footL: [1.0, .35, 2.6, 0], footR: [-1.0, .35, 2.6, 0] }),
+    P_({ prop: 'mass', pel: [0, 0, 29.4], lean: .1, head: [.14, 0, 0], armL: [.76, -.28, 1.14], armR: [1.05, .2, .9], footL: [.4, .3, 2.6, 0], footR: [-.4, .3, 2.6, 0] }),
+    // 9-11: stands solemn and resolute with Bible & Cross
+    P_({ prop: 'mass', pel: [0, 0, 29.4], lean: .08, head: [.16, 0, 0], armL: [.75, -.28, 1.15], armR: [1.12, .2, .85] }),
+    P_({ prop: 'mass', pel: [0, 0, 29.4], lean: .08, head: [.18, 0, 0], armL: [.75, -.28, 1.15], armR: [1.15, .2, .82] }),
+    P_({ prop: 'mass', pel: [0, 0, 29.4], lean: .08, head: [.18, 0, 0], armL: [.75, -.28, 1.15], armR: [1.15, .2, .82] }),
+  ][i] },
+  fall: { n: 8, fps: 10, loop: false, pose: i => [
+    P_({ pel: [1, 0, 28], lean: .45, head: [-.25, 0, 0], armL: [1.1, .6, .6], armR: [1.2, .55, .65], footL: [2, .4, 2.6, 0], footR: [-2, .35, 2.6, 0], drag: 1 }),
+    P_({ pel: [2.5, 0, 23], lean: .75, head: [-.3, .08, 0], armL: [1.5, .8, .4], armR: [1.6, .75, .45], footL: [4, .45, 3.2, .2], footR: [-3, .35, 3.5, .4], drag: 2, flare: 1.3 }),
+    P_({ pel: [3.5, 0, 17], lean: .95, head: [-.2, .1, 0], armL: [1.2, .55, .25], armR: [1.3, .5, .25], footL: [3, .5, 3.8, .3], footR: [-1, .35, 3.2, .3], flare: 1.6 }),
+    P_({ pel: [3, 0, 12], lean: .95, head: [-.1, .14, .08], armL: [1.0, .4, .18], armR: [1.1, .35, .18], footL: [4, .55, 2.8, 0], footR: [1, .3, 3.2, .2], flare: 1.8, ground: true }),
+    P_({ pel: [1.5, 0, 9.5], lean: .65, twist: .32, tilt: .24, head: [-.18, .18, .12], armL: [-.4, .5, .3], armR: [.7, .45, .4], footL: [6, .6, 2.8, 0], footR: [4, -.1, 3.4, .3], flare: 2, ground: true }),
+    P_({ pel: [0, 0, 9.5], lean: -.15, twist: .45, tilt: .35, head: [-.26, .16, .1], armL: [-.85, .5, .25], armR: [1.1, .4, 1.0], footL: [8, .75, 2.6, 0], footR: [5.5, -.2, 3.8, .4], flare: 2, ground: true }),
+    P_({ pel: [-1.5, 0, 10.5], lean: -.25, twist: .25, tilt: .18, head: [-.3, .1, .06], armL: [-1.0, .5, .25], armR: [1.65, .25, 1.55], footL: [9, .85, 2.6, 0], footR: [6.5, -.3, 4, .5], flare: 2, ground: true }),
+    P_({ pel: [-2, 0, 10.5], lean: -.26, twist: .18, tilt: .12, head: [-.32, .05, 0], armL: [-1.0, .5, .25], armR: [1.9, .2, 1.7], footL: [9.5, .9, 2.6, 0], footR: [7, -.35, 4, .5], flare: 2, ground: true }),
+  ][i] },
+  cower: { n: 8, fps: 6, loop: true, pose: i => [
+    P_({ pel: [-2, 0, 10.5], lean: -.26, twist: .16, tilt: .12, head: [-.34, -.18, -.06], armL: [-1.0, .5, .25], armR: [1.75, .14, 1.55], footL: [9.5, .9, 2.6, 0], footR: [7, -.35, 4, .5], flare: 2, ground: true }),
+    P_({ pel: [-2, 0, 10.9], lean: -.2, twist: .12, tilt: .08, head: [-.28, -.06, -.02], armL: [-1.0, .5, .25], armR: [2.0, .26, 1.72], footL: [9.5, .9, 2.6, 0], footR: [7, -.35, 4, .5], flare: 2, ground: true }),
+    P_({ pel: [-2, 0, 11.2], lean: -.18, twist: .08, tilt: .06, head: [-.24, .12, .04], armL: [-1.0, .5, .25], armR: [2.2, .38, 1.85], footL: [9.5, .9, 2.6, 0], footR: [7, -.35, 4, .5], flare: 2, ground: true }),
+    P_({ pel: [-2, 0, 10.8], lean: -.24, twist: .14, tilt: .1, head: [-.3, .22, .08], armL: [-1.0, .5, .25], armR: [1.95, .45, 1.75], footL: [9.5, .9, 2.6, 0], footR: [7, -.35, 4, .5], flare: 2, ground: true }),
+    P_({ pel: [-2, 0, 10.3], lean: -.32, twist: .2, tilt: .14, head: [-.38, .1, .04], armL: [-1.0, .5, .25], armR: [1.62, .22, 1.4], footL: [9.5, .9, 2.6, 0], footR: [7, -.35, 4, .5], flare: 2, ground: true }),
+    P_({ pel: [-2, 0, 10.2], lean: -.34, twist: .22, tilt: .16, head: [-.36, -.08, -.04], armL: [-1.0, .5, .25], armR: [1.55, .1, 1.3], footL: [9.5, .9, 2.6, 0], footR: [7, -.35, 4, .5], flare: 2, ground: true }),
+    P_({ pel: [-2, 0, 10.6], lean: -.28, twist: .18, tilt: .14, head: [-.32, -.2, -.08], armL: [-1.0, .5, .25], armR: [1.82, .18, 1.6], footL: [9.5, .9, 2.6, 0], footR: [7, -.35, 4, .5], flare: 2, ground: true }),
+    P_({ pel: [-2, 0, 11.0], lean: -.22, twist: .14, tilt: .1, head: [-.3, -.1, -.04], armL: [-1.0, .5, .25], armR: [1.98, .28, 1.72], footL: [9.5, .9, 2.6, 0], footR: [7, -.35, 4, .5], flare: 2, ground: true }),
+  ][i] },
+  rise: { n: 6, fps: 7, loop: false, pose: i => [
+    P_({ pel: [-2, 0, 10.5], lean: -.12, twist: .12, tilt: .08, head: [-.05, 0, 0], armL: [-.6, .45, .4], armR: [.8, .3, 1.0], footL: [9, .8, 2.6, 0], footR: [6, -.3, 3.8, .4], ground: true }),
+    P_({ pel: [-1.5, 0, 12.5], lean: .18, head: [.2, 0, 0], armL: [.6, .4, .4], armR: [.6, .4, .4], footL: [7, .5, 2.6, 0], footR: [2, -.2, 3.2, .3] }),
+    P_({ pel: [-1.2, 0, 16], lean: .28, head: [.35, 0, 0], footL: [6, .3, 2.6, 0], footR: [-9, .2, 2.2, 1.1], armL: [.4, .3, .3], armR: [.5, .2, .4] }),
+    P_({ pel: [-.8, 0, 21.5], lean: .24, head: [.25, 0, 0], footL: [4, .3, 2.6, 0], footR: [-5.5, .25, 2.4, .7], armL: [.3, .25, .4], armR: [.4, .2, .4] }),
+    P_({ pel: [-.3, 0, 26.5], lean: .18, head: [.16, 0, 0], footL: [2, .35, 2.6, 0], footR: [-2, .3, 2.6, .3] }),
+    P_({ pel: [0, 0, 29], lean: .14, head: [.1, 0, 0] }),
   ][i] },
 };
 export function bakeCine(name, f, k) { const { prims, decals } = build(CINE[name].pose(f), k * PI / 4); return renderSprite(prims, decals, RAMPS, SW, SH, OX, OY); }
@@ -469,6 +568,42 @@ export function poseFor(anim, i, wid) {
   const P = ANIMS[anim].pose(i);
   if (!W) return P;
   if (STOW.has(anim)) { P.weapon = { id: wid, stow: true }; return P; }
+  if (anim === 'parry') {
+    const pk = [
+      { h: [7.5, -3.5, 10.5], d: [.35, .45, .82] },
+      { h: [8.5, -2.5, 13.0], d: [.22, .68, .70] },
+      { h: [8.2, -2.8, 12.6], d: [.25, .64, .72] },
+      { h: [10.5, -1.0, 14.0], d: [.60, -.45, .66] },
+      { h: [6.0, -4.5, 8.0], d: [.50, .15, .55] },
+    ][i];
+    let h = pk.h.slice();
+    const d = pk.d;
+    if (W.two && W.grip2 > 0) h = [h[0], h[1] - 2.0, h[2] - 2.5];
+    P.armIK = W.two ? { [-1]: h, [1]: add(h, mul(nrm(d), W.grip2)) } : { [-1]: h, [1]: null };
+    P.weapon = { id: wid, h, d, e: W.edge };
+    return P;
+  }
+  if (anim === 'shove') {
+    const sk = (W.two ? [
+      { h: [5.0, -3.5, 11.0], d: [.15, .95, .22] },
+      { h: [11.0, -2.5, 13.0], d: [.18, .95, .20] },
+      { h: [14.5, -2.0, 13.5], d: [.20, .95, .18] },
+      { h: [13.0, -2.2, 13.0], d: [.18, .95, .20] },
+      { h: [7.5, -4.0, 10.0], d: [.30, .65, .35] },
+    ] : [
+      { h: [4.0, -6.5, 7.0], d: [.55, -.3, -.75] },
+      { h: [6.5, -7.0, 9.0], d: [.65, -.35, -.55] },
+      { h: [7.5, -7.5, 10.0], d: [.70, -.40, -.45] },
+      { h: [6.5, -7.0, 9.5], d: [.65, -.35, -.55] },
+      { h: [4.5, -6.5, 6.0], d: [.60, -.20, -.75] },
+    ])[i];
+    let h = sk.h.slice();
+    const d = sk.d;
+    if (W.two && W.grip2 > 0) h = [h[0], h[1] - 3.5, h[2] - 1.5];
+    P.armIK = W.two ? { [-1]: h, [1]: add(h, mul(nrm(d), W.grip2)) } : { [-1]: h, [1]: null };
+    P.weapon = { id: wid, h, d, e: W.edge };
+    return P;
+  }
   if (CARRY.has(anim)) {
     const c = W.carry, p = i / ANIMS[anim].n, both = W.two && !c.one, sw = c.swing ?? (both ? 0 : 1); let h = c.h.slice();
     if (anim === 'walk' || anim === 'cwalk') { h[0] += 2.2 * sw * cos(TAU * p); h[2] += .5 * sin(2 * TAU * p); }

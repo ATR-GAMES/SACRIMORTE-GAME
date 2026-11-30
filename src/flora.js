@@ -108,7 +108,25 @@ function needles(S, R, cx, top, bottom, w, tiers, pal = NEEDLE) {
         S.put(x, y, pick(pal, v)); } } }
 }
 
+// A pot for indoors: a foot, a round body, a rim; lit from the left. (x, y) the middle of its foot, w its widest, h tall.
+const BRONZE = [[30, 22, 22], [52, 40, 32], [80, 64, 46], [112, 92, 62], [150, 126, 84]];
+function pot(S, x, y, w, h, pal = STONE) {
+  for (let k = 0; k < h; k++) { const t = k / h, yy = y - k;
+    const hw = t < .1 ? w * .36 : t < .2 ? w * .2 : t < .84 ? w * (.26 + .24 * Math.sin((t - .2) / .64 * Math.PI)) : w * .48;
+    for (let xx = Math.floor(-hw); xx <= hw; xx++) { const s = xx / Math.max(1, hw); let v = 2.7 - s * 1.6;
+      if (t >= .84 && t < .9) v -= .9; if (k === h - 1) v += .7; if (t < .2 && t >= .1) v -= .4; if (Math.abs(s) > .86) v -= .8;
+      S.put(x + xx, yy, pick(pal, v)); } }
+}
 const KINDS = {
+  // indoors: a stone urn with a clipped dark shrub; a bronze urn with a few lilies and red flowers among their leaves
+  planter: R => { const S = sheet(40, 62), x = 20, y = 56; shadow(S, x, y, 12, 60); pot(S, x, y, 22, 22);
+    crown(S, R, x, y - 34, 10, 9, 10, 6, 8, -.35); return { S, ax: x, ay: y, cut: 0, amp: 0 }; },
+  flowerurn: R => { const S = sheet(36, 56), x = 18, y = 50; shadow(S, x, y, 10, 55); pot(S, x, y, 16, 18, BRONZE);
+    for (let i = 0; i < 9; i++) { const a = -Math.PI / 2 + (i - 4) * .3, len = 10 + R() * 8;
+      for (let k = 0; k < len; k++) { const xx = x + Math.cos(a) * k * .9, yy = y - 18 + Math.sin(a) * k + (k / len) ** 2 * 4; S.put(xx, yy, pick(LEAF, 1.4 + k / len * 2)); } }
+    for (let i = 0; i < 7; i++) { const fx = x + (R() - .5) * 16, fy = y - 28 - R() * 10, c = i % 3 === 2 ? [168, 36, 52] : [226, 220, 206];
+      S.put(fx, fy, c); S.put(fx + 1, fy, c.map(v => v * .8)); S.put(fx, fy + 1, c.map(v => v * .66)); S.put(fx - 1, fy, c.map(v => v * .9)); S.put(fx, fy - 1, c.map(v => v * 1.05)); }
+    return { S, ax: x, ay: y, cut: 0, amp: 0 }; },
   // the classic oak: a rounded crown on a sturdy trunk
   oak: R => { const h = 64 + R() * 16, rx = 40 + R() * 10, S = sheet(132, 160), x = 66, y = 150; shadow(S, x, y, rx * .9);
     roots(S, R, x, y, 9, 4); const [tx, ty] = trunk(S, R, x, y, h * .55, 14, 9, (R() - .5) * .3);
