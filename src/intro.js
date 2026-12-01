@@ -3,10 +3,10 @@
 // A timeline of shots and events. main.js hands in what it needs (env) and asks, each frame: how wide the shot is and
 // where it looks, what to draw in the world (the faithful, the demon, the priest's own poses, flying glass), what lights
 // there are, and what goes over the screen (black bars, titles, words). Esc, Enter or Space skips it.
-import { toScreen } from './view.js?v=2e7bcbd';
-import { CELL } from './cathedral.js?v=2e7bcbd';
-import { FAITHFUL, FAITHFUL_ANIMS, DEMON } from './enemies.js?v=2e7bcbd';
-import { crossPiece } from './world.js?v=2e7bcbd';
+import { toScreen } from './view.js?v=a6d0362';
+import { CELL } from './cathedral.js?v=a6d0362';
+import { FAITHFUL, FAITHFUL_ANIMS, DEMON } from './enemies.js?v=a6d0362';
+import { crossPiece } from './world.js?v=a6d0362';
 
 const GLASS = [[118, 56, 168], [156, 70, 172], [196, 64, 86], [220, 164, 72], [66, 82, 176], [180, 40, 60], [230, 220, 240]];
 const STONE = [[92, 86, 80], [70, 66, 62], [116, 108, 98], [52, 48, 46], [138, 128, 114], [40, 36, 36]];

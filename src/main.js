@@ -1,20 +1,20 @@
 // The priest in the Cathedral of Our Lady of the Souls (src/cathedral.js), against the demon's ten, with health, stamina, five weapons, the
 // roll, prayer and the crucifix, and a great deal of blood. Plus a gallery of every animation in all eight facings.
-import { ANIMS, bake, animsFor, animInfo, OX, OY, CINE, bakeCine, P_ } from './priest.js?v=2e7bcbd';
-import { bakeFig } from './fig.js?v=2e7bcbd';
-import { WEAPONS, WEAPON_IDS } from './weapons.js?v=2e7bcbd';
-import { toScreen } from './raster.js?v=2e7bcbd';
-import { ENEMIES, ENEMY_IDS, ENEMY_ANIMS, bakeEnemy, bakeFaithful, bakeDemon, DEMON, FAITHFUL } from './enemies.js?v=2e7bcbd';
-import { createIntro } from './intro.js?v=2e7bcbd';
-import { Sheet, loadPacked } from './atlas.js?v=2e7bcbd';
-import { initTouch } from './touch.js?v=2e7bcbd';
-import { initGamepad } from './gamepad.js?v=2e7bcbd';
-import { MOBILE, PERF } from './device.js?v=2e7bcbd';
-import * as SFX from './sfx.js?v=2e7bcbd';
-import { K as GK, V as GV } from './view.js?v=2e7bcbd';
-import { build as buildCathedral, CELL } from './cathedral.js?v=2e7bcbd';
-import { makeWorld } from './world.js?v=2e7bcbd';
-import { createMap } from './map.js?v=2e7bcbd';
+import { ANIMS, bake, animsFor, animInfo, OX, OY, CINE, bakeCine, P_ } from './priest.js?v=a6d0362';
+import { bakeFig } from './fig.js?v=a6d0362';
+import { WEAPONS, WEAPON_IDS } from './weapons.js?v=a6d0362';
+import { toScreen } from './raster.js?v=a6d0362';
+import { ENEMIES, ENEMY_IDS, ENEMY_ANIMS, bakeEnemy, bakeFaithful, bakeDemon, DEMON, FAITHFUL } from './enemies.js?v=a6d0362';
+import { createIntro } from './intro.js?v=a6d0362';
+import { Sheet, loadPacked } from './atlas.js?v=a6d0362';
+import { initTouch } from './touch.js?v=a6d0362';
+import { initGamepad } from './gamepad.js?v=a6d0362';
+import { MOBILE, PERF } from './device.js?v=a6d0362';
+import * as SFX from './sfx.js?v=a6d0362';
+import { K as GK, V as GV } from './view.js?v=a6d0362';
+import { build as buildCathedral, CELL } from './cathedral.js?v=a6d0362';
+import { makeWorld } from './world.js?v=a6d0362';
+import { createMap } from './map.js?v=a6d0362';
 
 // The map, and what draws it and keeps everyone out of its walls.
 // Statues are the game's own figures carved in pale stone: 0 a saint holding up the cross, 1 a hooded virgin, 2 a kneeling
@@ -22,12 +22,29 @@ import { createMap } from './map.js?v=2e7bcbd';
 const statues = [];
 const STATUE_STAND = P_({ pel: [0, 0, 29.6], lean: .04, head: [.12, 0, 0], armL: [.5, -.36, 1.6], armR: [.5, -.36, 1.6] });
 const ANGEL_LOOK = { skin: 'flesh', top: 'linen', robe: { key: 'linen', len: .95 }, sleeve: 'linen', hair: 'wild', hairKey: 'brownhair', eyes: 'white' };
+// The others: 6 a bishop with his crozier, 7 a bishop blessing, 8 a nun praying, hands joined, 9 a hooded monk, his arms
+// folded in his sleeves, 10 a saint with open arms, 11 an angel, wings folded, its arms crossed on its breast, 12 a woman mourning on her
+// knees, 13 a choirboy praying.
+const BISHOP_LOOK = { skin: 'flesh', top: 'cassock', robe: { key: 'cassock', len: .9 }, mantle: 'redcass', chasuble: 'redcass', sleeve: 'cassock', cuff: 1, gear: 'mitre', gearKey: 'cassock', hair: 'long', hairKey: 'hair', feet: 'boot', eyes: 'white' };
+const MONK_LOOK = { skin: 'flesh', top: 'habit', robe: { key: 'habit', len: .95 }, sleeve: 'habit', cuff: 1, gear: 'hood', gearKey: 'habit', belt: 'rope', eyes: 'white' };
+const BOY_LOOK = { scale: .74, headS: 1.2, skin: 'flesh', top: 'surplice', robe: { key: 'redcass', len: .9 }, over: { key: 'surplice', len: .5 }, sleeve: 'surplice', cuff: 1, hair: 'wild', hairKey: 'brownhair', eyes: 'white' };
+const STATUE_POSE = {
+  bless: P_({ pel: [0, 0, 29.8], lean: .02, head: [.1, 0, 0], armR: [2.5, .15, .5], armL: [.35, .1, 1.3] }),
+  folded: P_({ pel: [0, 0, 29.6], lean: .08, head: [.3, 0, 0], armL: [.55, -.5, 1.75], armR: [.55, -.5, 1.75] }),
+  open: P_({ pel: [0, 0, 29.8], lean: -.02, head: [-.1, 0, 0], armL: [.75, .62, .55], armR: [.75, .62, .55] }),
+  crossed: P_({ pel: [0, 0, 29.8], lean: .02, head: [.35, 0, 0], armL: [.9, -.62, 1.95], armR: [.9, -.62, 1.95] }),
+  mourn: P_({ pel: [-1, 0, 16.5], lean: .3, head: [.75, 0, .15], footL: [6.5, .3, 2.6, 0], footR: [-12, .2, 2.0, 1.35], armL: [.9, -.2, 1.9], armR: [.9, -.2, 1.9] }),
+};
+const statueFig = (kind, k) => kind === 0 ? bake('cross', 2, k, '') : kind === 1 ? bakeEnemy('acolito', 'idle', 0, k) : kind === 2 ? bake('pray', 5, k, '')
+  : kind === 3 ? bakeFig(STATUE_STAND, FAITHFUL[3].look, k) : kind === 4 ? bakeFig(STATUE_STAND, ANGEL_LOOK, k) : kind === 5 ? bakeCine('mass', 0, k)
+  : kind === 6 ? bakeEnemy('obispo', 'idle', 0, k) : kind === 7 ? bakeFig(STATUE_POSE.bless, BISHOP_LOOK, k) : kind === 8 ? bakeFig(STATUE_STAND, FAITHFUL[1].look, k)
+  : kind === 9 ? bakeFig(STATUE_POSE.folded, MONK_LOOK, k) : kind === 10 ? bakeFig(STATUE_POSE.open, { skin: 'flesh', top: 'linen', robe: { key: 'linen', len: .95 }, sleeve: 'linen', mantle: 'linen', hair: 'long', hairKey: 'darkhair', feet: 'bare', eyes: 'white' }, k) : kind === 11 ? bakeFig(STATUE_POSE.crossed, { ...ANGEL_LOOK, hair: 'long' }, k)
+  : kind === 12 ? bakeFig(STATUE_POSE.mourn, FAITHFUL[3].look, k) : bakeFig(STATUE_STAND, BOY_LOOK, k);
 // k: the way it looks (0..7, as the figures turn; 1 at the eye).
 function statue(kind, k = 1) {
   const id = kind * 8 + k;
   if (statues[id]) return statues[id];
-  const s = kind === 0 ? bake('cross', 2, k, '') : kind === 1 ? bakeEnemy('acolito', 'idle', 0, k) : kind === 2 ? bake('pray', 5, k, '')
-    : kind === 3 ? bakeFig(STATUE_STAND, FAITHFUL[3].look, k) : kind === 4 ? bakeFig(STATUE_STAND, ANGEL_LOOK, k) : bakeCine('mass', 0, k);
+  const s = statueFig(kind, k);
   const src = new ImageData(new Uint8ClampedArray(s.d.buffer.slice(0)), s.w, s.h), d = src.data;
   for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; const t = Math.pow((d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11) / 255, .75);
     d[i] = 64 + t * 156; d[i + 1] = 60 + t * 150; d[i + 2] = 60 + t * 144; }
@@ -40,7 +57,7 @@ function statue(kind, k = 1) {
   const px = (x, y, col) => { g.fillStyle = `rgb(${col})`; g.fillRect(x, y, 1, 1); };
   const away = k >= 4 && k <= 6;                                          // seen from behind: the wings come over the figure
   if (away) g.drawImage(fig, 0, 0);
-  if (kind === 4) {                                                       // the wings, folded up behind the shoulders, feather by feather
+  if (kind === 4 || kind === 11) {                                        // the wings, folded up behind the shoulders, feather by feather
     for (const side of [-1, 1]) for (let y = 0; y < 30; y++) {
       const reach = Math.round(3 + Math.sin(Math.min(1, y / 22) * Math.PI * .9) * 9 - Math.max(0, y - 22) * .9), y0 = top + 4 + y - 10;
       for (let x = 1; x <= reach; x++) { const edge = x === reach || y === 0, feather = (x + y * 2) % 5 === 0 || (y > 8 && (y + x) % 4 === 0);
@@ -48,7 +65,7 @@ function statue(kind, k = 1) {
     }
   }
   if (!away) g.drawImage(fig, 0, 0);
-  if (kind === 3 || kind === 4) {                                         // a gold halo behind the head
+  if (kind === 3 || kind === 4 || kind === 8 || kind === 10 || kind === 11) {   // a gold halo behind the head
     const cy = top + 4;
     for (let y = -7; y <= 7; y++) for (let x = -7; x <= 7; x++) { const r = Math.hypot(x, y * 1.15); if (r > 5.6 && r < 7 && y < 3 && a[((cy + y) * 40 + hx + x) * 4 + 3] < 128) px(hx + x, cy + y, y < -2 ? [236, 196, 96] : [190, 146, 58]); }
   }

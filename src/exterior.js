@@ -5,7 +5,7 @@
 // Anything above the eaves seen at the same pixel as anything below them is always the nearer of the two, so the one
 // big sprite is simply drawn last, over the rest.
 // Coordinates: x, y in cells as the cathedral is laid out (src/cathedral.js), z in pixels of height on screen.
-import { GY } from './view.js?v=2e7bcbd';
+import { GY } from './view.js?v=a6d0362';
 
 const hash = (a, b, c = 0) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1440662683); h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
 const WG = [[150, 70, 210], [190, 86, 210], [118, 60, 190], [226, 80, 108], [250, 190, 90], [86, 104, 216]];
@@ -59,6 +59,15 @@ function clock(h, z, hc, zc, R) {
 
 // ---------------------------------------------------------------- the shapes
 // A face: v its corners [x, y, z] (cells, cells, pixels), m its material, deco(x, y, z) → colour or undefined.
+// The buttresses along the outer walls: [vert, f, s] — along a wall whose outer face is at f (x = f when vert, else
+// y = f), the buttress's middle at s. (src/world.js keeps the windows at the walls' feet clear of them.)
+export const BUTTRESSES = [
+  ...[15.5, 20.5, 25.5, 30.5].map(x => [false, 36, x]),                      // the study and library, over the graveyard
+  ...[9.5, 15.5, 21.5, 27.5, 33.5, 47.5, 53.5, 64.5].map(y => [true, 74, y]),  // the east wing, on the courtyard
+  [false, 68, 69.5],                                                         // the stores' south end
+  [false, 75, 36.5], [false, 75, 53.5],                                      // the west front, either side of the porch
+  [false, 76, 25.2], [false, 76, 65.2], [true, 66, 70.5],                    // the towers' outer corners
+];
 export function buildExterior({ O, E, G, PXC, CELL, V }) {
   const NE = E + 120;                                       // the eaves of the nave (its clerestory above the wings)
   const TE = E + 250;                                       // the top of the towers' belfry stage
@@ -118,8 +127,7 @@ export function buildExterior({ O, E, G, PXC, CELL, V }) {
   const NX0 = 33, NX1 = 57, NY0 = 5, NY1 = 75, NR = NE + (NX1 - NX0) / 2 * PXC * .75;
   const clere = (x, y, z) => { const k = Math.round((y - 9.5) / 3); if (k < 0 || k > 21) return; return lancet(y * 20, z, (9.5 + k * 3) * 20, E + 22, NE - 16, 7, k * 5); };
   const westFront = (x, y, z) => {
-    for (const cx of [37.5, 52.5]) { const p = lancet(x * 20, z, cx * 20, E + 18, NE - 10, 11, cx | 0); if (p) return p; }
-    for (const cx of [41, 43, 45, 47, 49]) { const p = lancet(x * 20, z, cx * 20, NE - 66, NE - 10, 6.5, cx | 0, 'niche'); if (p) return p; }
+    for (const cx of [38.7, 51.3]) { const p = lancet(x * 20, z, cx * 20, E + 18, NE - 10, 11, 37); if (p) return p; }   // (clear of the buttresses beside them)
   };
   box(NX0, NY0, E, NX1, NY1, NE, 'stone', { e: clere, s: westFront, w: clere });
   box(NX0 - .25, NY0 - .25, NE - 7, NX1 + .25, NY1 + .1, NE, 'trim');                 // its cornice
@@ -130,7 +138,7 @@ export function buildExterior({ O, E, G, PXC, CELL, V }) {
   const GT = NR + 30, RZ = NE + 84;
   gable(NX0 - .6, NX1 + .6, NY1 + .45, NY1 - .2, NE - 8, GT, (x, y, z) => rose(x * 20, z, 45 * 20, RZ, 66));
   cross(45, NY1 + .1, GT - 2);
-  light(45, NY1 + 3, RZ, [160, 90, 220], 90); light(37.5, NY1 + 2, E + 70, [150, 80, 210], 46); light(52.5, NY1 + 2, E + 70, [150, 80, 210], 46);
+  light(45, NY1 + 3, RZ, [160, 90, 220], 90); light(38.7, NY1 + 2, E + 70, [150, 80, 210], 46); light(51.3, NY1 + 2, E + 70, [150, 80, 210], 46);
 
   // ---- the two towers: a tall stage with a window, the belfry, a cornice and battlements, pinnacles at the corners,
   // a spire with a cross; the clock on the clock tower
@@ -177,11 +185,7 @@ export function buildExterior({ O, E, G, PXC, CELL, V }) {
     light(lx, ly, G + 64, [255, 168, 86], 46, hash(lx * 3, ly * 5) * 9); flame(lx, ly, G + 62);
     solids.push(vert ? [Math.floor(f + .4) + O, Math.floor(s) + O] : [Math.floor(s) + O, Math.floor(f + .4) + O]);
   };
-  for (const x of [15.5, 20.5, 25.5, 30.5]) buttress(false, 36, x);           // the study and library, over the graveyard
-  for (const y of [9.5, 15.5, 21.5, 27.5, 33.5, 47.5, 53.5, 64.5]) buttress(true, 74, y);   // the east wing, on the courtyard
-  buttress(false, 68, 69.5);                                                  // the stores' south end
-  for (const x of [36.5, 53.5]) buttress(false, 75, x);                       // the west front, either side of the porch
-  buttress(false, 76, 25.2); buttress(false, 76, 65.2); buttress(true, 66, 70.5);   // the towers' outer corners
+  for (const [vert, f, s] of BUTTRESSES) buttress(vert, f, s);
   // the porch: two jambs going up into pinnacles, a moulded head, a gable with a cross
   ground(() => {
     const deep = 76.5, tymp = (x, y, z) => { const h = Math.abs(x - 45) * 20; for (let r = 0; r < 3; r++) { const w = archW(z - (G + 150) + r * 7, 70 - r * 7); if (Math.abs(h - w) < 1.3) return [178, 164, 178]; } };

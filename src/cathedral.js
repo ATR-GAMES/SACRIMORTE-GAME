@@ -6,7 +6,7 @@
 // to the street.
 // One cell is about a metre. x runs west → east, y north → south. Floors stand at levels (one step = STEP_PX on
 // screen): the street at 0, the church and terrace at 2, the dais at 5, the library and organ loft upstairs at 8.
-import { footprint } from './props.js?v=2e7bcbd';
+import { footprint } from './props.js?v=a6d0362';
 
 export const CELL = 20 * Math.SQRT2;            // world units per cell
 export const NAME = 'Catedral de Nuestra Señora de las Ánimas';
@@ -407,6 +407,9 @@ export function build() {
   // the iron gate out of the grounds, hung between the piers either side of the opening
   // (cells x0..x1−1 of the row y; src/world.js)
   const gates = [[42 + OX, 48 + OX, 89 + OY]];
+  // The pedestals not given a saint by hand take them in turn (src/main.js statues 0..13), so no group of them repeats.
+  { const ORDER = [6, 8, 0, 11, 9, 3, 12, 7, 5, 13, 10, 4, 2, 1]; let n = 0;
+    for (const p of props) if (p.type === 'pedestal' && p.seed < 1000) p.seed = 1000 + ORDER[n++ % ORDER.length]; }
   return { grass, congregation, windowAt, demonAt, name: NAME, W, H, OX, OY, floor, block, vari, pi, props, skipped, zones, doors, level, wallArt, gates,
     start: [(44.5 + OX + .5) * CELL, (8 + OY + .6) * CELL], startK: 2,      // behind the altar, facing the people
     crossing: [45 + OX, 44 + OY] };

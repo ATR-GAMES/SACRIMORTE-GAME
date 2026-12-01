@@ -10,11 +10,11 @@
 // - collision: circles against the solid cells.
 // Screen space here is the map's own (no camera): corner (i, j) of a cell sits at (20(i−j), GY(i+j)) — see src/view.js.
 // Interior walls in front of the room the priest is in are cut down to a stub, the way Diablo shows a room.
-import { CELL, F, B, OUTDOOR } from './cathedral.js?v=2e7bcbd';
-import { PROPS, propCell, propLights, propFlames, renderShapes, footprint, propHeight, statueKind } from './props.js?v=2e7bcbd';
-import { buildExterior } from './exterior.js?v=2e7bcbd';
-import { floraArt } from './flora.js?v=2e7bcbd';
-import { GY, DH, V, K, ZS, STEP_PX, VAULT, toScreen, fadeUp, thinUp } from './view.js?v=2e7bcbd';
+import { CELL, F, B, OUTDOOR } from './cathedral.js?v=a6d0362';
+import { PROPS, propCell, propLights, propFlames, renderShapes, footprint, propHeight, statueKind } from './props.js?v=a6d0362';
+import { buildExterior, BUTTRESSES } from './exterior.js?v=a6d0362';
+import { floraArt } from './flora.js?v=a6d0362';
+import { GY, DH, V, K, ZS, STEP_PX, VAULT, toScreen, fadeUp, thinUp } from './view.js?v=a6d0362';
 
 const CS = 256;
 const hash = (a, b, c = 0) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1440662683); h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
@@ -1144,7 +1144,10 @@ roomLow = new Int16Array(rooms).fill(32767); for (let k = 0; k < W * Hh; k++) if
   // a doorway out into open ground stands as tall as the outer wall it is cut in
   for (let k = 0; k < W * Hh; k++) if (arch[k]) { const i = k % W, j = (k / W) | 0, o = (ii, jj) => ii >= 0 && jj >= 0 && ii < W && jj < Hh && OUTDOOR.has(M.floor[jj * W + ii]);
     wExt[k] = arch[k].along === 1 ? o(i, j - 1) || o(i, j + 1) : o(i - 1, j) || o(i + 1, j); }
-  const winOK = (i, j, f) => outsideOf(i, j, f) || wExt[j * W + i];
+  // (a window at a wall's foot never where a buttress stands before it: the cells along the wall it covers)
+  const butAt = new Set(BUTTRESSES.flatMap(([vert, f, s]) => { const a = Math.floor(s - .4), b = Math.floor(s + .4);
+    return [a, b].map(t => vert ? (t + M.OY) * W + Math.floor(f - .5) + M.OX : (Math.floor(f - .5) + M.OY) * W + t + M.OX); }));
+  const winOK = (i, j, f) => (outsideOf(i, j, f) || wExt[j * W + i]) && !butAt.has(j * W + i);
   // the paintings hung round the other rooms, in turn, the new ones first, so no two side by side are alike
   const PAINTINGS = [15, 16, 17, 18, 19, 20, 10, 11, 12, 13, 14]; let nPainting = 0;
   // (not over a bookcase, a cupboard or anything tall standing against the wall before it)
@@ -1956,7 +1959,7 @@ roomLow = new Int16Array(rooms).fill(32767); for (let k = 0; k < W * Hh; k++) if
     return f === F.WOOD ? 'wood' : f === F.CARPET ? 'carpet' : f === F.GRASS ? 'grass' : f === F.GRAVEL || f === F.DIRT ? 'gravel' : 'stone'; };
   // ---- doors: the nearest one within reach of (x, y); open or shut it (not shut on anyone standing in it); let them swing.
   const cellMid = k => [((k % W) + .5) * CELL, (((k / W) | 0) + .5) * CELL];
-  function doorNear(x, y, reach = 2.7) {
+  function doorNear(x, y, reach = 1.4) {                                             // (right up to it: within a cell and a half of its middle)
     let best = -1, bd = reach * CELL;
     doors.forEach((d, n) => { for (const k of d.cells) { const [cx, cy] = cellMid(k), dd = Math.hypot(cx - x, cy - y); if (dd < bd) { bd = dd; best = n; } } });
     return best;
