@@ -10,11 +10,11 @@
 // - collision: circles against the solid cells.
 // Screen space here is the map's own (no camera): corner (i, j) of a cell sits at (20(i−j), GY(i+j)) — see src/view.js.
 // Interior walls in front of the room the priest is in are cut down to a stub, the way Diablo shows a room.
-import { CELL, F, B, OUTDOOR } from './cathedral.js?v=323f798';
-import { PROPS, propCell, propLights, propFlames, renderShapes, footprint, propHeight } from './props.js?v=323f798';
-import { buildExterior } from './exterior.js?v=323f798';
-import { floraArt } from './flora.js?v=323f798';
-import { GY, DH, V, ZS, STEP_PX, toScreen, fadeUp, thinUp } from './view.js?v=323f798';
+import { CELL, F, B, OUTDOOR } from './cathedral.js?v=de6aade';
+import { PROPS, propCell, propLights, propFlames, renderShapes, footprint, propHeight, statueKind } from './props.js?v=de6aade';
+import { buildExterior } from './exterior.js?v=de6aade';
+import { floraArt } from './flora.js?v=de6aade';
+import { GY, DH, V, K, ZS, STEP_PX, VAULT, toScreen, fadeUp, thinUp } from './view.js?v=de6aade';
 
 const CS = 256;
 const hash = (a, b, c = 0) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1440662683); h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
@@ -223,11 +223,181 @@ function windowPx(gx, r, i, j) {
   if ((r - 50) % 7 === 0 || (gx + Math.floor(r / 7) * 2) % 5 === 0) return [34, 26, 40];      // lead
   return glass(WGLASS[Math.floor(hash(Math.floor(gx / 5) + i * 3 + j * 7, Math.floor(r / 7), 9) * 6)]);
 }
+// A painting two cells wide (gx 0..39 across both, r in the 132-row frame) in a carved gold frame. kind: 10 Our Lady in
+// her blue mantle on a field of stars, 11 the Sacred Heart, 12 an angel with great white wings and a lily, 13 a friar
+// saint with his cross, 14 Calvary: three crosses on the hill against a red sky.
+function paintingPx(kind, gx, r) {
+  const x = gx + .5 - 20, ax = Math.abs(x);
+  if (ax >= 17 || r < 34 || r > 100) return null;
+  if (ax >= 16 || r < 35 || r > 99) return [44, 28, 16];                                     // its dark outer edge
+  if (ax >= 14 || r < 38 || r > 96) {                                                        // the gold frame, carved, lit from the left and above
+    const outer = ax >= 15 || r < 36 || r > 98, lit = x < 0 && ax > r - 34 || r < 37 && ax < 16 - (r - 35);
+    if (!outer && (gx + r) % 3 === 0) return [128, 92, 40];
+    return outer ? (lit ? [236, 196, 104] : [176, 132, 56]) : (lit ? [206, 164, 76] : [150, 108, 44]);
+  }
+  if (ax >= 13 || r < 39 || r > 95) return [28, 18, 16];                                     // the liner
+  const u = x, v = r - 39, cr = ((gx * 7 + r * 3) % 23 === 0) ? .9 : 1;                       // (a little craquelure in the old paint)
+  const k = col => col.map(c => c * cr);
+  const head = (hy, rr = 3.2) => Math.hypot(u, (v - hy) * .86) < rr;
+  const halo = hy => { const d = Math.hypot(u, (v - hy) * .86); return d > 4.6 && d < 6 ? [232, 192, 92] : d <= 4.6 && d > 3.2 ? [176, 132, 58] : null; };
+  const robeW = (v0, a = .22) => 3.4 + Math.max(0, v - v0) * a;
+  if (kind === 10) {                                                                         // Our Lady
+    const hy = 13, w = Math.min(10, robeW(hy + 3));
+    if (head(hy, 2.6)) return k([226, 200, 172]);
+    if (Math.hypot(u, (v - hy) * .86) < 4.2 && v < hy + 4) return k([62, 86, 168]);           // the veil of her mantle
+    const h = halo(hy); if (h && v < hy + 2) return h;
+    if (v > hy + 3 && v < 52 && ax < w) {
+      if (v > hy + 10 && v < hy + 13 && ax < 1.6) return k([228, 204, 176]);                   // hands joined
+      if (ax < w * .42) return k(v % 7 === 0 ? [176, 64, 64] : [150, 40, 50]);                // the red gown
+      return k(ax > w - 1 ? [36, 46, 104] : [62, 86, 168]);                                   // the blue mantle
+    }
+    if (v >= 52 && v < 55 && ax < 9 - (v - 52)) return [218, 176, 84];                        // the moon at her feet
+    if ((u * 5 + v * 3 + 99) % 13 === 0 && (v < 30 || ax > 9)) return [236, 214, 140];        // stars
+    return k([34 + v * .2, 32 + v * .2, 74 - v * .3]);
+  }
+  if (kind === 11) {                                                                         // the Sacred Heart
+    const hy = 13, w = Math.min(10, robeW(hy + 3));
+    if (head(hy, 2.6)) return k([222, 192, 160]);
+    if (Math.hypot(u, (v - hy) * .86) < 3.8 && v < hy + 4) return k([86, 52, 30]);           // his hair to the shoulders
+    const h = halo(hy); if (h && v < hy + 2) return (ax < .8 || Math.abs(v - hy + 1) < .7) ? [250, 226, 150] : h;   // a cross in the halo
+    const hd = Math.hypot(u * .9, (v - hy - 11) * 1.1);
+    if (hd < 2.1) return k([214, 36, 40]);                                                    // the heart
+    if (v > hy + 6 && v < hy + 10 && ax < .8) return [252, 196, 96];                          // its flame
+    if (hd < 4.2 && (Math.round(Math.atan2(v - hy - 11, u) * 2.5) & 1)) return [236, 190, 90];   // its rays
+    if (v > hy + 3 && v < 55 && ax < w) {
+      if (u > w * .2) return k(ax > w - 1 ? [96, 20, 30] : [158, 34, 44]);                   // the red mantle over his shoulder
+      return k(ax > w - 1 ? [120, 112, 100] : [214, 206, 188]);                              // the white robe
+    }
+    return k([58 - v * .3, 34 - v * .1, 30]);
+  }
+  if (kind === 12) {                                                                         // an angel
+    const hy = 14, w = Math.min(9, robeW(hy + 3, .2));
+    if (head(hy, 2.6)) return k([224, 198, 170]);
+    if (Math.hypot(u, (v - hy) * .86) < 3.6 && v < hy + 1) return k([196, 150, 70]);          // golden hair
+    const h = halo(hy); if (h && v < hy + 2) return h;
+    if (v > hy + 3 && v < 54 && ax < w) {
+      if (Math.abs(u + 3) < .7 && v > hy + 5 && v < hy + 22) return k([60, 110, 56]);          // the lily's stem
+      return k(ax > w - 1 ? [138, 132, 140] : [226, 222, 230]);
+    }
+    if (Math.hypot(u + 3, (v - hy - 4) * .9) < 1.8) return [246, 242, 236];                   // the lily
+    const wy = v - hy - 2, ww = 12 - Math.abs(wy - 8) * .5;                                   // the wings, lifted behind
+    if (wy > 0 && wy < 24 && ax > w && ax < ww) return k((Math.floor(ax) + Math.floor(wy / 3)) % 3 === 0 ? [176, 170, 180] : [232, 228, 234]);
+    return k([40 + v * .1, 50 + v * .2, 96 - v * .4]);
+  }
+  if (kind === 13) {                                                                         // a friar saint with his cross
+    const hy = 13, w = Math.min(9, robeW(hy + 3, .18));
+    if (u < -5.4 && u > -7 && v > 8 && v < 54 || Math.abs(v - 17) < .9 && u > -10 && u < -2.6) return k([74, 46, 30]);   // the cross
+    if (head(hy, 2.6)) return v < hy - 1.2 && ax < 1.6 ? k([200, 170, 140]) : k([216, 184, 150]);
+    if (Math.hypot(u, (v - hy) * .86) < 3.4 && v < hy) return k([70, 48, 32]);               // the ring of his tonsure
+    const h = halo(hy); if (h && v < hy + 2) return h;
+    if (v > hy + 3 && v < 54 && ax < w) {
+      if (Math.abs(v - hy - 14) < .7) return k([214, 196, 156]);                              // the cord at his waist
+      if (u > 0 && u < 1 && v > hy + 14 && v < hy + 26) return k([214, 196, 156]);
+      return k(ax > w - 1 ? [58, 38, 24] : [118, 80, 50]);                                    // the brown habit
+    }
+    return k([44, 40 - v * .1, 52 - v * .2]);
+  }
+  if (kind === 15) {                                                                         // memento mori: a skull, an hourglass, a candle
+    if (v > 42) return k(v < 44 ? [104, 66, 40] : [60, 38, 24]);                              // the table
+    const sk = Math.hypot(u, (v - 32) * 1.1);
+    if ((sk < 5 && v < 36.5) || (v >= 35 && v < 39 && ax < 3.2)) {
+      if (Math.hypot(ax - 2, v - 32.6) < 1.25) return [24, 18, 16];                           // the eyes
+      if (ax < .7 && v > 34.2 && v < 35.8) return [44, 32, 28];                                // the nose
+      if (v >= 37.2 && Math.floor(u + 9) % 2 === 0) return [112, 96, 78];                      // the teeth
+      return k(u < -1 ? [234, 222, 192] : [196, 182, 150]);
+    }
+    if (Math.abs(u - 8) < 1.3 && v > 24 && v <= 42) return k(u < 8 ? [232, 220, 192] : [196, 184, 156]);   // the candle
+    if (Math.abs(u - 8) < .8 && v > 19 && v <= 24) return v < 21.5 ? [255, 246, 200] : [255, 180, 70];
+    const hv = v - 30, hx = Math.abs(u + 8);
+    if (hx < 3.6 && (Math.abs(hv + 8) < .9 || Math.abs(hv - 12) < .9)) return k([120, 78, 40]);   // the hourglass: its ends
+    if (hv > -7 && hv < 11 && hx < .7 + Math.abs(hv - 2) * .32) return hv > 6 || (hv > -3 && hv < 1 && hx < 1.2) ? [214, 178, 92] : [150, 160, 170];
+    const gl = Math.max(0, 1 - Math.hypot(u - 8, v - 22) / 22);                               // the candle's glow on the dark
+    return k([30 + gl * 90, 22 + gl * 56, 20 + gl * 18]);
+  }
+  if (kind === 16) {                                                                         // Saint Michael, the sword raised, the dragon under his feet
+    const hy = 12, w = Math.min(7.5, robeW(hy + 3, .18));
+    if (v > 46) { const sc = (Math.floor(u * 1.3 + v * .7) & 3) === 0;                         // the dragon
+      if (Math.hypot(u + 4, v - 50) < 1) return [230, 60, 40];
+      return k(sc ? [70, 96, 52] : [40, 60, 36]); }
+    if (Math.abs(u - (4 + (hy + 8 - v) * .42)) < .7 && v > 1 && v < hy + 8) return [214, 218, 230];   // the sword
+    if (Math.abs(v - (hy + 7)) < .7 && Math.abs(u - 4.4) < 2) return [200, 160, 70];             // its hilt
+    if (head(hy, 2.6)) return k([226, 198, 168]);
+    if (Math.hypot(u, (v - hy) * .86) < 3.6 && v < hy + 1) return k([200, 156, 76]);
+    const h = halo(hy); if (h && v < hy + 2) return h;
+    if (v > hy + 3 && v <= 46 && ax < w) {
+      if (v < hy + 14) return k(ax > w - 1 ? [120, 120, 136] : [196, 198, 212]);                // the breastplate
+      return k(ax > w - 1 ? [100, 20, 26] : [176, 36, 40]);                                     // the red cloak
+    }
+    const wy = v - hy - 2, ww = 12 - Math.abs(wy - 8) * .5;
+    if (wy > 0 && wy < 24 && ax > w && ax < ww) return k((Math.floor(ax) + Math.floor(wy / 3)) % 3 === 0 ? [180, 164, 150] : [236, 226, 214]);
+    const t = v / 46; return k([196 - t * 90, 150 - t * 90, 70 - t * 30]);                     // a golden sky, darkening
+  }
+  if (kind === 17) {                                                                         // a bishop of the old cathedral, his portrait
+    const hy = 20;
+    if (Math.abs(u + 10) < .6 && v > hy - 6) return [206, 164, 70];                            // the crozier
+    { const cd = Math.hypot(u + 8.6, v - hy + 8); if (cd > 1.3 && cd < 2.3 && !(u > -8.6 && v > hy - 8)) return [226, 184, 86]; }
+    const mt = hy - 3 - v;                                                                     // the mitre, pointed
+    if (mt > 0 && mt < 10 && ax < Math.min(3.4, 1 + (10 - mt) * .45)) return ax < .6 || Math.abs(mt - 1) < .6 ? [214, 170, 72] : k(u < 0 ? [236, 230, 216] : [200, 192, 178]);
+    if (head(hy, 3.2)) { if (v > hy + 1 && ax < 2.4) return k([150, 146, 140]);               // his grey beard
+      if (Math.abs(v - hy + .4) < .5 && Math.abs(ax - 1.3) < .5) return [40, 30, 26];
+      return k([214, 178, 146]); }
+    if (v > hy + 3 && ax < Math.min(13, 4 + (v - hy - 3) * .55)) {                              // the cope, its gold band
+      if (ax < 1.3) return k([214, 170, 72]);
+      return k(ax > Math.min(13, 4 + (v - hy - 3) * .55) - 1 ? [62, 16, 40] : [116, 32, 72]);
+    }
+    return k([28 + v * .1, 44 + v * .1, 36]);                                                  // a dark green ground
+  }
+  if (kind === 18) {                                                                         // the Pietà: Our Lady with her Son across her lap
+    const hy = 12, by = 35 + u * .1;
+    if (u > -8 && u < 9 && Math.abs(v - by) < 1.9) return k(u > -1 && u < 3 ? [230, 224, 210] : [214, 194, 168]);   // his body, the loincloth
+    if (Math.hypot(u + 9.6, v - by + 1) < 2.2) return k(u < -10 ? [70, 46, 30] : [206, 184, 158]);   // his head fallen back
+    if (u >= 8 && u < 10.4 && v > by && v < 48) return k([206, 186, 160]);                     // his legs hanging
+    if (head(hy, 2.6)) return k([222, 196, 170]);
+    if (Math.hypot(u, (v - hy) * .86) < 4.2 && v < hy + 4) return k([56, 76, 150]);
+    const h = halo(hy); if (h && v < hy + 2) return h;
+    if (v > hy + 3 && v < 54 && ax < Math.min(13, 3.4 + (v - hy - 3) * .45)) return k(ax > Math.min(13, 3.4 + (v - hy - 3) * .45) - 1 ? [30, 40, 92] : [58, 80, 160]);
+    return k([46 - v * .2, 40 - v * .2, 44 - v * .1]);
+  }
+  if (kind === 19) {                                                                         // the cathedral itself, under the moon
+    if (Math.hypot(u - 7, v - 9) < 3) return [236, 232, 206];
+    const hl = 46 + Math.sin(u * .3) * 1.5, tw = Math.abs(ax - 7.5);
+    const sil = v < hl + 1 && ((ax < 6 && v > 24 + ax * 1.1) || (tw < 1.8 && v > 17) || (tw < 1.8 && v > 5 + tw * 6.5));   // the nave's gable, two towers and their spires
+    if (sil) { if (Math.hypot(u, v - 31) < 1.7) return [240, 170, 80];                         // the rose window, lit
+      if (v > 37 && v < 42 && Math.abs(ax - 3) < .6) return [220, 150, 70];                     // the windows of the nave
+      if (Math.abs(v - 24) < 1.6 && tw < .6) return [200, 130, 60];                             // a light in each tower
+      return [14, 12, 24]; }
+    if (v > hl) return k([24, 40 - (v - hl) * .4, 32]);                                         // the hill, the graves on it
+    if ((u * 7 + v * 5 + 99) % 17 === 0 && v < 30) return [220, 214, 170];                      // stars
+    return k([22 + v * .3, 26 + v * .3, 64 + v * .4]);
+  }
+  if (kind === 20) {                                                                         // Saint Lucy, her eyes on a dish, the palm
+    const hy = 13, w = Math.min(10, robeW(hy + 3));
+    if (Math.abs(u - 6 + (v - hy) * .05) < .6 && v > hy - 7 && v < hy + 10) return k([70, 120, 60]);   // the palm
+    if (v > hy - 7 && v < hy + 2 && Math.abs(Math.abs(u - 6) - (hy + 2 - v) * .2) < .6) return k([96, 150, 70]);
+    const pd = Math.hypot(u + 4, (v - hy - 12) * 1.7);
+    if (pd < 4.2) { const ed = Math.hypot(Math.abs(u + 4) - 1.5, v - hy - 11.6);              // the dish, two eyes on it
+      if (ed < .6) return [40, 70, 130]; if (ed < 1.2) return [250, 250, 244];
+      return pd > 3.3 ? [176, 132, 56] : [228, 188, 92]; }
+    if (head(hy, 2.6)) return k([228, 200, 172]);
+    if (Math.hypot(u, (v - hy) * .86) < 3.8 && v < hy + 5) return k([92, 52, 28]);            // her hair, long
+    const h = halo(hy); if (h && v < hy + 2) return h;
+    if (v > hy + 3 && v < 55 && ax < w) return k(ax > w * .62 ? [150, 36, 44] : ax > w - 1 ? [30, 70, 44] : [54, 112, 72]);
+    return k([64 - v * .3, 34, 42 - v * .1]);
+  }
+  // Calvary
+  const hill = 44 + Math.abs(u) * .45 - 2 * Math.cos(u * .5);
+  const cross = (cx, top, bar, half) => (Math.abs(u - cx) < .9 && v > top && v < hill) || (Math.abs(v - bar) < .8 && Math.abs(u - cx) < half);
+  if (Math.abs(u) < 1.2 && v > 15 && v < 27 || Math.abs(v - 15.6) < .6 && ax < 4.8) return [214, 188, 156];   // Christ upon it
+  if (cross(0, 8, 15, 5.5) || cross(-8, 22, 26, 3) || cross(8, 22, 26, 3)) return [26, 16, 16];
+  if (v >= hill) return k([30 + (v - hill) * 1.5, 22, 26]);
+  const t = v / 50; return k([60 + t * 160, 26 + t * 50, 52 - t * 20]);                     // the sky, red toward the hill
+}
 function wallPaint(face, c, r0, h0, i, j, wface, feat, part = 0) {
   const facing = (face === 'L' ? 1 : 2) === wface;
   if (h0 < 40) return ashlar(c, r0, i, j, h0);                                       // a wall cut down: just stone
   const r = Math.floor(r0 * 132 / h0), h = 132;                                     // features are laid out for a 132-row wall
   if (facing && feat === 1 && r > 6 && r < h - 10) { const w = windowPx(part * 20 + c, r, i, j); if (w) return w; }   // a two-cell window
+  if (facing && feat >= 10) { const p = paintingPx(feat, part * 20 + c, r); if (p) return p; }   // a painting
   if (facing && feat === 4 && r >= 18 && r < 78 && c >= 4 && c < 16) {                 // a hanging banner
     const tip = r > 68 && Math.abs(c - 9.5) > (78 - r) * .6;
     if (!tip) {
@@ -298,33 +468,246 @@ function wallPaint(face, c, r0, h0, i, j, wface, feat, part = 0) {
   }
   return ashlar(c, r0, i, j, h0);
 }
-// The great window behind the altar: one tall pointed arch across the wall, three lancets and a rose.
+// The great crucifix hung before the window's middle light: a cross of dark wood, the title above, Christ upon it, his
+// head fallen to one side. x: pixels from the window's middle; r: its row of 132. tilt: turned this far (radians) about
+// the nail it hangs from (once the window is smashed it hangs askew).
+const RS = 1.41;                                                                      // (a row of 132 is this many pixels tall)
+// Laid out in the cross's own frame, in pixels: X across (+ to the viewer's right), Y down from the nail it hangs by.
+// It stands out of the glass DEP pixels, so its top and right faces show (the wall's own slant: toward the viewer is
+// a step left and a step down), and the whole of it has a thick dark outline.
+const CR = { up: 4.5, top: 1, foot: 142, beam: [23, 32], arm: 26, DEP: 3 };
+const crSeg = (X, Y, ax, ay, bx, by) => { const px = X - ax, py = Y - ay, qx = bx - ax, qy = by - ay, t = Math.max(0, Math.min(1, (px * qx + py * qy) / (qx * qx + qy * qy))); return Math.hypot(px - qx * t, py - qy * t); };
+// When the demon comes in it snaps across the middle: crSnap 0 whole, 1 the top half left hanging, 2 the bottom half
+// (fallen to the floor). The break is jagged, a long splinter left on each half.
+let crSnap = 0;
+const crBreak = X => { const t = ((X * .7 + 9.3) % 2) - 1; return 84 + 2.2 * Math.abs(t) * 2 - 2.2 + (Math.abs(X - 1.5) < 1 ? 4.5 : 0) - (Math.abs(X + 2.5) < .9 ? 4 : 0); };
+const crKeep = (X, Y) => !crSnap || (crSnap === 1 ? Y < crBreak(X) : Y >= crBreak(X));
+const crWood = (X, Y) => ((Math.abs(X) <= CR.up && Y >= CR.top && Y <= CR.foot) || (Math.abs(X) <= CR.arm && Y >= CR.beam[0] && Y <= CR.beam[1])) && crKeep(X, Y);
+const crTitle = (X, Y) => Math.abs(X) <= 6.5 && Y >= 7 && Y <= 16;
+// Shaded like the game's own figures: each material a ramp of tones (light first), lit from the upper left, a checker
+// dither between two tones, a coloured outline. crChk is the wall pixel's checker (set per pixel by crucifixPx).
+let crChk = 0;
+const RAMP = {
+  flesh: [[255, 238, 212], [240, 212, 176], [218, 180, 142], [186, 144, 108], [142, 100, 74], [98, 64, 46]],
+  linen: [[250, 246, 234], [226, 220, 204], [196, 188, 172], [158, 150, 140], [112, 104, 100]],
+  wood: [[176, 126, 80], [140, 96, 58], [110, 72, 44], [86, 55, 34], [62, 39, 24], [40, 24, 15]],
+  hair: [[140, 96, 54], [108, 70, 38], [80, 50, 28], [54, 32, 18], [34, 20, 12]],
+  iron: [[196, 192, 196], [120, 116, 124], [70, 66, 74], [38, 36, 42]],
+  blood: [[196, 40, 36], [150, 22, 24], [96, 12, 16]],
+};
+// v: 0 lit .. 1 dark → a tone of the ramp, dithered where it falls between two
+const tone = (ramp, v) => { const R = RAMP[ramp], f = Math.max(0, Math.min(.999, v)) * (R.length - 1), i = Math.floor(f), fr = f - i;
+  return R[Math.min(R.length - 1, fr < .38 ? i : fr > .62 ? i + 1 : i + crChk)]; };
+// A limb as a capsule: lit where its surface turns to the upper left, darker toward its far side.
+const LDX = -.6, LDY = -.8;
+const capV = (X, Y, ax, ay, bx, by, rad) => {
+  const px = X - ax, py = Y - ay, qx = bx - ax, qy = by - ay, t = Math.max(0, Math.min(1, (px * qx + py * qy) / (qx * qx + qy * qy)));
+  const dx = px - qx * t, dy = py - qy * t, d = Math.hypot(dx, dy); if (d >= rad) return -1;
+  const n = d > 1e-6 ? (dx * LDX + dy * LDY) / d : 0, e = d / rad; return .42 - n * e * .4 + e * e * .22; };
+// Christ: his parts, each giving its shade (v) where a point falls in it. The head fallen to his right, the arms drawn up
+// to the nails, the chest and the ribs, the loincloth knotted at his left hip, the knees turned a little to his left,
+// the feet crossed on one nail.
+const CH = { hx: -2.6, hy: 40.4, sh: 47, el: 37.6, wr: 29.8, hand: [24, 27.6] };
+const legC = Y => 1.2 * Math.sin(Math.PI * Math.max(0, Math.min(1, (Y - 80) / 37)));
+function christPart(X, Y) {
+  if (X < -27 || X > 27 || Y < 24 || Y > 123 || !crKeep(X, Y)) return null;
+  // the hair falling to his right shoulder, behind the head
+  const hx = X - CH.hx, hy = Y - CH.hy, hd = Math.hypot(hx * 1.06, hy * .94);
+  if (hd < 4.9) return { p: 'head', hx, hy, hd };
+  if (hy > -1 && hy < 8 && hx > -5.4 + hy * .1 && hx < -2 && hx > -6 + hy * .32) return { p: 'hair', hx, hy, hd };
+  if (hy > -4.8 && hy < -1.6 && hd < 5.8) return { p: 'thorns', hx, hy, hd };
+  if (Math.abs(X + 1) < 1.7 && Y >= 43 && Y < 47) return { p: 'neck' };
+  let best = null;
+  for (const s of [-1, 1]) {                                                          // the arms: upper arm, forearm, the hand
+    const hX = s * CH.hand[0], hY = CH.hand[1];
+    if (Math.hypot(X - hX, (Y - hY) * 1.1) < 1.9) return { p: 'hand', s, v: .3 + (X - hX) * s * .1 + (Y - hY) * .12 };
+    const v = Math.max(capV(X, Y, s * 4.8, CH.sh, s * 13.6, CH.el, 2.8), capV(X, Y, s * 13.6, CH.el, s * 22, CH.wr, 2.25));
+    if (v >= 0 && (!best || v < best.v)) best = { p: 'arm', s, v };
+  }
+  if (best) return best;
+  const bw = Y < 51 ? 5.6 - (51 - Y) * .11 : Y < 66 ? 5.6 - (Y - 51) * .09 : 4.25 + (Y - 66) * .2;   // chest, waist, the hips
+  if (Y >= 45 && Y < 72 && Math.abs(X) < bw) return { p: 'chest', bw };
+  const lw = 6.1 - (Y - 71) * .07;
+  if (Y >= 71 && Y < 83 + (X < 0 ? 0 : 1.5) && Math.abs(X - .2) < lw) return { p: 'cloth' };   // the loincloth, longer on his left
+  if (Y >= 71 && Y < 92 && X > 3.6 && X < 7 - (Y - 71) * .13) return { p: 'tail' };      // its knot and the end hanging
+  if (Y >= 82 && Y < 117) {                                                            // the legs, side by side
+    const c = legC(Y), knee = Math.max(0, 1 - Math.abs(Y - 97) / 3.5) * .45, w = (Y < 97 ? 2.3 - (Y - 82) * .03 : 1.85 - (Y - 97) * .03) + knee;
+    for (const s of [-1, 1]) { const lc = c + s * 1.75, dx = X - lc; if (Math.abs(dx) < w) return { p: 'leg', s, dx, w, knee }; }
+  }
+  if (Y >= 116 && Y < 122 && Math.abs(X - .6) < 2.6 - (Y - 116) * .2) return { p: 'feet' };
+  return null;
+}
+function christPx(X, Y) {
+  const P = christPart(X, Y);
+  if (!P) {                                                                           // his outline: warm and dark, a pixel round him
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (christPart(X + dx, Y + dy)) return [52, 26, 18];
+    return null;
+  }
+  if (crSnap && Math.abs(Y - crBreak(X)) < 1.2) return [214, 196, 166];                  // where the carving broke: bare plaster
+  switch (P.p) {
+    case 'head': {
+      const { hx, hy } = P;
+      if (hy > 2.4 && hx > -2.4 && hx < 2.4) return tone('hair', hy > 3.6 ? .5 : .35);                         // the beard
+      if (hy > -2.2 && hx > -2.4 && hx < 2.8) {                                                                 // the face, turned down to his right
+        if (Math.abs(hy + .3) < .5 && (Math.abs(hx + 1.1) < .7 || Math.abs(hx - 1.4) < .7)) return tone('flesh', .8);   // closed eyes
+        if (Math.abs(hy + 1.3) < .4 && Math.abs(hx - .2) < 2.2) return tone('flesh', .45);                      // the brow
+        if (Math.abs(hx - .3) < .5 && hy > .3 && hy < 1.8) return tone('flesh', .55);                           // the nose's shade
+        if (hy > 1.8 && Math.abs(hx - .2) < 1.1) return tone('hair', .75);                                      // the mouth in the beard
+        return tone('flesh', .08 + (hx + 2.4) * .07 + Math.max(0, hy) * .03);
+      }
+      const strand = (Math.floor(hx * 1.4 - hy * .5 + 9) % 3 === 0);
+      return tone('hair', .25 + (hx + hy) * .045 + (strand ? .25 : 0));                                       // the hair, strands
+    }
+    case 'hair': return tone('hair', .4 + P.hy * .05 + ((Math.floor(P.hx * 1.3 + 9) & 1) ? .2 : 0));
+    case 'thorns': { const a = Math.atan2(P.hy, P.hx), k = Math.floor(a * 4.2 + 9) & 1;
+      if (P.hd > 4.9) return k ? tone('hair', .2) : null;                                                       // the thorns standing out
+      return tone('hair', k ? .15 : .7); }
+    case 'neck': return tone('flesh', X < -1.4 ? .35 : .62);
+    case 'hand': { const nh = Math.hypot(X - P.s * CH.hand[0], Y - CH.hand[1]);
+      if (Math.hypot(X - P.s * (CH.hand[0] - .2), Y - CH.hand[1] + .1) < .75) return tone('iron', nh < .4 ? 0 : 1);   // the nail's head
+      if (Y > CH.hand[1] + .6 && Math.abs(X - P.s * (CH.hand[0] - .5)) < .6) return tone('blood', .3);
+      return tone('flesh', P.v); }
+    case 'arm': {
+      return tone('flesh', P.v + (Math.abs(Math.abs(X) - 13.6) < .7 ? .1 : 0)); }                               // (the elbow)
+    case 'chest': {
+      const ax = Math.abs(X), nx = X / P.bw;
+      let v = .3 + nx * .32 + nx * nx * .25;
+      if (Y < 51.5 + ax * .18 && Y > 50.2 + ax * .18 && ax > .8 && ax < 4.8) v += .26;                          // under the pectorals
+      if (Y > 52.5 && Y < 61 && ax > 2.4 && ax < P.bw - .4 && ((Math.floor(Y + .5) - 53) % 2 === 0)) v += .22;   // the ribs
+      if (ax < .5 && Y > 47 && Y < 66) v += .18;                                                                // the breastbone, the line of the belly
+      if (Y > 61 && Y < 66 && ax < 2.6 && (Math.floor(Y) === 62 || Math.floor(Y) === 64)) v += .1;
+      if (Math.abs(X) < .6 && Math.abs(Y - 67.4) < .6) v += .3;                                                 // the navel
+      if (X > -4.4 && X < -2.8 && Y > 58.4 && Y < 60.2) return tone('blood', Y < 59.3 ? .2 : .5);                 // the wound in his side
+      if (X > -3.6 && X < -2.8 && Y >= 60.2 && Y < 63.5) return tone('blood', .55);
+      return tone('flesh', v); }
+    case 'cloth': case 'tail': {
+      const fold = ((X * .55 - Y * .42 + 40) % 2.6 + 2.6) % 2.6 < .85;                                         // folds from the knot down to his right
+      let v = .18 + (X + 6) * .045 + (fold ? .28 : 0);
+      if (P.p === 'tail') v = .3 + (X - 4) * .14 + ((Math.floor(Y) % 3 === 0) ? .2 : 0);
+      if (Y < 72.2) v += .15;                                                                                   // its rolled top
+      return tone('linen', v); }
+    case 'leg': {
+      const n = P.dx / P.w; let v = .3 + n * .34 + n * n * .2 + (P.s > 0 ? .1 : 0);
+      if (P.knee > .3) v -= .14;                                                                                // the knees catch the light
+      if (Y > 101 && Y < 111 && n < -.2 && n > -.6) v -= .08;                                                   // the shin
+      return tone('flesh', v); }
+    case 'feet':
+      if (Math.abs(X - .5) < .8 && Math.abs(Y - 117.6) < .8) return tone('iron', Y < 117.4 ? 0 : 1);            // the nail through them both
+      if (Y > 120.5) return tone('blood', .3);
+      return tone('flesh', .3 + (X - .6) * .12 + (Y - 116) * .05);
+  }
+  return null;
+}
+// The cross's front: dark wood, a bevel lit along its upper-left edges, the grain running with it, a knot or two.
+function crWoodPx(X, Y, rimL, rimD) {
+  const onBeam = Y >= CR.beam[0] && Y <= CR.beam[1] && Math.abs(X) > CR.up, along = onBeam ? X : Y, across = onBeam ? Y - (CR.beam[0] + CR.beam[1]) / 2 : X;
+  if (rimL === 1) return tone('wood', .05); if (rimD === 1) return tone('wood', .92);
+  if (rimL === 2) return tone('wood', .25); if (rimD === 2) return tone('wood', .72);
+  if (onBeam && Math.abs(Math.abs(X) - CR.up - .5) < .5) return tone('wood', .85);                               // where the beam meets the upright
+  // the grain: long streaks that wander, each its own tone
+  const lane = Math.floor(across * 1.15 + 1.1 * Math.sin(along * .07 + across * .8) + 20), h = hash(lane, Math.floor(along / 23), 7);
+  let v = .42 + (h - .5) * .3 + across * .035;
+  for (const [ka, kc] of onBeam ? [[-17, .6], [19, -1]] : [[19.5, -1.4], [131, 1.6]]) {                          // knots, stretched along the grain
+    const kd = Math.hypot((along - ka) * .45, across - kc);
+    if (kd < 1.3) return tone('wood', kd < .55 ? .95 : .7);
+    if (kd < 2.6) v += .14;
+  }
+  if (Math.abs(across - Math.round(across)) < .2 && hash(Math.floor(along / 3), lane, 3) > .82) v += .2;          // fine cracks along it
+  return tone('wood', v);
+}
+// Its front face at (X, Y): Christ, the title, the wood (null where there is none).
+function crFront(X, Y) {
+  const ch = christPx(X, Y); if (ch) return ch;
+  if (crTitle(X, Y)) {                                                                 // the title over his head, INRI on parchment in a wooden frame
+    if (Math.abs(X) > 5.6 || Y < 8 || Y > 15) return tone('wood', X < -5.6 || Y < 8 ? .3 : .8);
+    if (Y > 9.6 && Y < 13.6 && Math.abs(X) < 4.6 && (Math.floor(X + .5) & 1)) return [92, 36, 30];
+    return tone('linen', .2 + (Y - 8) * .05 + (X + 6) * .02);
+  }
+  if (crWood(X, Y)) {
+    const rimL = !crWood(X - 1, Y) || !crWood(X, Y - 1) ? 1 : !crWood(X - 2, Y) || !crWood(X, Y - 2) ? 2 : 0;
+    const rimD = !crWood(X + 1, Y) || !crWood(X, Y + 1) ? 1 : !crWood(X + 2, Y) || !crWood(X, Y + 2) ? 2 : 0;
+    if (!rimL && christPart(X - 1.5, Y - 1.5)) return tone('wood', .78);               // his shadow on the wood
+    if (Y > 122 && Y < 128 && Math.abs(X - .5 - Math.sin(Y) * .3) < .55) return tone('blood', .6);                // a trickle of blood below his feet
+    if (crSnap && Math.abs(Y - crBreak(X)) < 1.6) return (Math.floor(X + 9) % 3) ? [206, 168, 116] : tone('wood', .3);   // the splintered break, raw wood
+    return crWoodPx(X, Y, rimL, rimD);
+  }
+  return null;
+}
+// x: pixels from the window's middle; r: the row of 132. tilt: turned about the nail it hangs by. snap: see crSnap.
+function crucifixPx(x, r, tilt, snap = 0) {
+  const ca = Math.cos(tilt), sa = Math.sin(tilt), y0 = (r - 14) * RS;
+  const L = (dx, dy) => { const xx = x - dx, yy = y0 - dy; return [xx * ca + yy * sa, -xx * sa + yy * ca]; };   // the wall's point, back by (dx, dy), in the cross's frame
+  const [X, Y] = L(0, 0);
+  if (X < -CR.arm - 6 || X > CR.arm + 3 || Y < CR.top - 4 || Y > CR.foot + 3) return null;
+  crChk = (Math.floor(x) + Math.floor(r * RS)) & 1; crSnap = snap;
+  const fr = crFront(X, Y); if (fr) return fr;
+  // its depth: the top and right faces, back toward the glass (toward the viewer is a step left and K·2 down)
+  for (let t = 1; t <= CR.DEP; t++) {
+    const [bx, by] = L(t, -t * 2 * K);
+    if (crWood(bx, by)) {
+      const top = !crWood(bx, by - 1);
+      return tone('wood', top ? .2 + t * .06 : .62 + t * .06);
+    }
+  }
+  // the thick dark outline round it all
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]]) {
+    for (let t = 0; t <= CR.DEP; t++) { const [bx, by] = L(dx + t, dy - t * 2 * K); if (crWood(bx, by) || (t === 0 && crTitle(bx, by))) return [20, 12, 8]; }
+  }
+  return null;
+}
+// The bottom half of the great crucifix, broken off by the demon: as it hung (for its fall) and lying on its back on the
+// floor. Each a list of [dx, dy, rgb] in screen pixels: hung from the nail's point on the wall, lying from where its
+// foot comes to rest. nailZ: how high the nail is over the floor at the wall's foot.
+export function crossPiece() {
+  const hung = [], lying = new Map();
+  for (let sx = -16; sx <= 12; sx++) for (let sy = 60; sy <= 170; sy++) {               // the wall's own slant: K down for each pixel right
+    const c = crucifixPx(sx, (sy - K * sx) / RS + 14, 0, 2); if (c) hung.push([sx, sy, c]);
+  }
+  // lying: tipped over sideways onto its back along the foot of the wall, a little askew; splatted face by face
+  const S2 = Math.SQRT1_2, dir = [-.85, .53], side = [.53, .85], WPX = 1.1, TH = CR.DEP / V;
+  const put = (Y, X, z, c) => { const wx = (dir[0] * (CR.foot - Y) + side[0] * X) * WPX, wy = (dir[1] * (CR.foot - Y) + side[1] * X) * WPX;
+    const k = Math.round((wx - wy) * S2) + ',' + Math.round((wx + wy) * S2 * K - z * V); lying.set(k, c); };
+  crSnap = 2;
+  for (let Y = 76; Y <= CR.foot; Y += .3) for (let z = 0; z <= TH; z += .3) {           // the side toward the viewer, and the broken end
+    if (crWood(CR.up, Y)) put(Y, CR.up, z, tone('wood', .7 + z * .02));
+  }
+  for (let X = -CR.up; X <= CR.up; X += .3) { const Y = crBreak(X); for (let z = 0; z <= TH; z += .3) put(Y, X, z, (Math.floor(X * 1.5 + z) & 1) ? [206, 168, 116] : tone('wood', .35)); }
+  for (let Y = 76; Y <= CR.foot; Y += .3) for (let X = -CR.up - 1; X <= CR.up + 1; X += .3) {   // its front, face up: his legs, the nailed feet
+    crChk = (Math.round(X) + Math.round(Y)) & 1; const c = crFront(X, Y); if (c) put(Y, X, TH, c);
+  }
+  crSnap = 0;
+  const out = [...lying].map(([k, c]) => { const [dx, dy] = k.split(',').map(Number); return [dx, dy, c]; });
+  for (const [dx, dy] of out.map(p => [p[0], p[1]])) for (const [ex, ey] of [[1, 0], [-1, 0], [0, 1], [0, -1]])   // a dark outline round it
+    if (!lying.has((dx + ex) + ',' + (dy + ey))) { lying.set((dx + ex) + ',' + (dy + ey), [20, 12, 8]); out.push([dx + ex, dy + ey, [20, 12, 8]]); }
+  const reach = (CR.foot - 84) * WPX;                                                     // its body on the floor: foot to broken end, and half its width
+  return { hung, lying: out, nailZ: GREAT_H * (1 - 14 / 132), foot: CR.foot, bar: [dir[0] * reach, dir[1] * reach, (CR.up + 1) * WPX] };
+}
+// The great window behind the altar: one tall pointed arch across the wall, three lancets and a rose; the crucifix
+// before it on the stone shaft of its middle mullion. Smashed, the shaft stands and the crucifix hangs on it askew.
 function greatGlass(gx, r0, h0, n, broken) {
   const r = Math.floor(r0 * 132 / h0), h = 132, Wd = n * 20, cx = Wd / 2, top = 10, bot = h - 18, x = gx - cx, span = Wd / 2 - 16;
   const hw = r < top + 70 ? span * Math.sqrt(Math.max(0, 1 - Math.pow((top + 70 - r) / 70, 2))) - (top + 70 - r) * .4 : span;
   if (r < top || r > bot || Math.abs(x) > hw + 3) return null;
   if (Math.abs(x) > hw - 1 || r > bot - 2) return [164, 152, 168];                    // the stone frame
+  const cr = crucifixPx(x, (r0 + .5) * 132 / h0, broken ? .16 : 0, broken ? 1 : 0); if (cr) return cr;   // (on the unrounded row: its edges step evenly)
+  if (Math.abs(x) < 6) return x < -4.6 ? [178, 166, 182] : x > 4.4 ? [70, 60, 78] : (r % 11 === 0 ? [96, 86, 104] : [132, 120, 138]);   // the shaft of the middle mullion
   if (broken) {                                                                       // smashed through: a jagged hole onto the night
     const a = Math.atan2(r - 66, x), d = Math.hypot(x * .85, r - 66), edge = 54 + 14 * Math.sin(a * 7 + 1) + 9 * hash(Math.floor(a * 9), 3) - 4;
     if (d < edge) return 'HOLE'; if (d < edge + 1.5) return [30, 26, 34];
   }
+  // a warm light about the crucifix, through the glass
+  const aura = Math.max(0, 1 - Math.hypot(x, (r - 50) * RS) / 74) * .5, warm = col => col[0] === 30 ? col : col.map((c, i) => c + ([255, 196, 120][i] - c) * aura);
   const rose = Math.hypot(x, r - 46);
   if (rose < 30) {                                                                      // the rose
     if (rose > 28 || rose < 4 || Math.abs(Math.sin(Math.atan2(r - 46, x) * 6)) < .12) return [30, 26, 34];
-    return WGLASS[(Math.floor(rose / 8) + Math.floor((Math.atan2(r - 46, x) + 4) * 1.9)) % 6];
+    return warm(WGLASS[(Math.floor(rose / 8) + Math.floor((Math.atan2(r - 46, x) + 4) * 1.9)) % 6]);
   }
   if (r > 80) for (const m of [-span / 3, span / 3]) if (Math.abs(x - m) < 2.5) return [160, 152, 148];   // mullions between the lancets
-  if (r > 80 && Math.abs(x) < 26 && r > 96 && r < h - 22) {                            // a robed saint in the middle light
-    const fy = r - 96, fw = 5 + fy * .1;
-    if (fy < 12 && Math.hypot(x, fy - 6) < 7.5 && Math.hypot(x, fy - 6) > 6) return [240, 210, 110];   // halo
-    if (fy < 12 && Math.hypot(x, fy - 6) < 5) return [214, 186, 140];
-    if (fy >= 12 && Math.abs(x) < fw) return Math.abs(x) < 1 ? [30, 26, 34] : fy < 26 ? [80, 66, 170] : [46, 46, 130];
-  }
-  // Leaded panes, each lancet in its own colours: blues, golds and violets about the saint, reds.
+  // Leaded panes, each lancet in its own colours: blues, golds and violets in the middle, reds.
   const lane = x < -span / 3 ? 0 : x > span / 3 ? 2 : 1, pr = r - 80, pc = gx;
   if ((pr % 12 === 0 && r > 80) || pc % 9 === 0) return [30, 26, 34];
   const SCHEME = [[[96, 52, 160], [132, 72, 182], [70, 40, 130], [220, 160, 80]], [[206, 150, 82], [150, 80, 182], [110, 58, 160], [238, 198, 128]], [[180, 50, 92], [212, 92, 124], [140, 36, 72], [220, 160, 80]]][lane];
-  const hh = hash(Math.floor(pc / 9), Math.floor(pr / 12), 4); return SCHEME[hh < .45 ? 0 : hh < .75 ? 1 : hh < .93 ? 2 : 3];
+  const hh = hash(Math.floor(pc / 9), Math.floor(pr / 12), 4); return warm(SCHEME[hh < .45 ? 0 : hh < .75 ? 1 : hh < .93 ? 2 : 3]);
 }
 
 // A pointed doorway n cells wide: is the point gx pixels along it, z pixels up, inside the opening (grown by `grow`)?
@@ -376,30 +759,51 @@ function paint(h, fn, opt = {}) {
 function columnSprite(h, low, candle, banner) {
   const [c, g] = canvas(40, DH + h), im = g.createImageData(40, DH + h), d = im.data;
   const put = (x, y, col, a = 1) => { if (a < .03) return; const o = (y * 40 + x) * 4; d[o] = clamp8(col[0]); d[o + 1] = clamp8(col[1]); d[o + 2] = clamp8(col[2]); d[o + 3] = 255 * a; };
-  const base = [112, 100, 120], cx = 20, ground = h + GY - 1;
+  const base = [112, 100, 120], cx = 20, ground = h + GY - 1, E = GY / 20;
+  // A round shaft: lit where it turns to the light (the upper left, toward the eye), dark where it turns away, a bright
+  // streak down it and a darker rim at its edges. The flutes go round it, closing up toward its edges; the rings and the
+  // cap's mouldings are circles, seen from above as ellipses (their front lower than their back).
+  const roundK = nx => { const nz = Math.sqrt(Math.max(0, 1 - nx * nx)), d = Math.max(0, -.62 * nx + .78 * nz);
+    let k = .4 + d * .8; if (d > .93) k *= 1.12; if (Math.abs(nx) > .9) k *= .82; return k; };
+  const FL = 16;                                                                     // flutes round the whole shaft
+  const fsc = low ? .72 : 1, footTop = h + GY - Math.round(4 * fsc) - Math.round(2 * fsc);   // the top of the foot's moulding, where the shaft meets it
   for (let y = 0; y < DH + h; y++) for (let x = 0; x < 40; x++) {
-    const dx = x + .5 - cx; let w = low ? 5.5 : 8.5, k;
-    const capTop = low ? 0 : 6, capBot = low ? 8 : 20;
-    if (y < capTop) continue;                                                       // (no cap: the shaft is lost in the dark before it ends)
-    if (y < capBot) w = (low ? 8.5 : 12.5) - (y - capTop) / (capBot - capTop) * (low ? 3 : 4);
+    const dx = x + .5 - cx, w0 = low ? 5.5 : 8.5;
+    const capTop = low ? 7 : 6, capBot = low ? 15 : 20, R = low ? 8.5 : 12.5;
+    const ez = r => Math.sqrt(Math.max(0, 1 - (dx / r) ** 2)) * r * E;               // how far a circle of radius r bows at this x
+    // where on the shaft this pixel is, as if the circles were flat lines: by a circle's front (bowed down) or back (up)
+    const vy = y - ez(R), vyB = y + ez(R);
+    if (vyB < capTop) continue;                                                     // (no cap: the shaft is lost in the dark before it ends)
+    let w = w0, k;
+    if (vy < capBot) w = R - Math.max(0, vy - capTop) / (capBot - capTop) * (low ? 3 : 4);
     // two moulded rings round the shaft (annulets), each a lit top, a round middle and a shadow under it
-    const up = ground - y, ring = low || y < capBot ? -1 : up >= 26 && up < 30 ? up - 26 : up >= 50 && up < 54 ? up - 50 : -1;
+    const up = ground - y + ez(w0 + 3), ring = low || vy < capBot ? -1 : up >= 26 && up < 30 ? up - 26 : up >= 50 && up < 54 ? up - 50 : -1;
     if (ring >= 0) w += 1.5;
-    if (Math.abs(dx) >= w || y > ground + 4 - Math.abs(dx) * GY / 20) continue;
-    if (y < capBot) { k = 1.05 - (dx + w) / (2 * w) * .5; if ((x * 3 + y * 5) % 7 === 0) k *= .75; if (y === capBot - 1) k *= .6; if (y === capTop) k *= 1.2; }
-    else if (ring >= 0) { const t = (dx + w) / (2 * w); k = (1.2 - t * .62) * [.66, 1, 1.12, 1.3][ring | 0]; }
-    else { const t = (dx + w) / (2 * w); k = 1.12 - t * .6; if (!low) { const sub = Math.abs(dx) % 4.25; if (sub < .8) k *= .72; else if (sub < 1.6) k *= 1.08; } }
+    if (Math.abs(dx) >= w || y + .5 > footTop + ez(w0)) continue;                   // (it stands on the round moulding of its foot)
+    const nx = dx / w;
+    if (low && vy < capTop) k = vyB < capTop + 1.2 || vy > capTop - 1.2 ? 1.08 : 1.3;   // the low pier's flat top, its rim
+    else if (vy < capBot) { k = roundK(nx) * 1.02; if ((x * 3 + y * 5) % 7 === 0) k *= .8; if (vy >= capBot - 1) k *= .6; if (vy < capTop + 1) k *= 1.2; }
+    else if (ring >= 0) k = roundK(nx) * [.62, .98, 1.1, 1.32][ring | 0];
+    else {
+      k = roundK(nx);
+      if (!low) { const ph = ((Math.asin(Math.max(-1, Math.min(1, nx))) / (Math.PI * 2 / FL)) % 1 + 1) % 1;   // round the flute
+        if (ph < .2) k *= 1.1;                                                       // the fillet between two flutes, standing out
+        else k *= .74 + (ph - .2) / .8 * .34; }                                      // the hollow: its far side catches the light
+    }
+    if (Math.abs(nx) > .94 && ring < 0) k *= .78;                                     // its edge, darker against what is behind
     put(x, y, [base[0] * k, base[1] * k, base[2] * k], low ? 1 : thinUp(ground - y));   // the shaft rises and thins into the dark
   }
   // The foot: a round moulding on a square plinth set square to the floor (as a classical column stands).
   { const cy0 = h + GY, sc = low ? .72 : 1, hw = 13.5 * sc, hh = hw * GY / 20, pH = Math.round(4 * sc), rr = 10 * sc, tH = Math.round(2 * sc);
     for (let y = 0; y < DH + h; y++) for (let x = 0; x < 40; x++) {
-      const dx = x + .5 - cx, yy = y + .5;
+      const dx = x + .5 - cx, yy = y + .5, w0 = low ? 5.5 : 8.5;
       const inD = z => Math.abs(dx) / hw + Math.abs(yy + z - cy0) / hh <= 1;
-      // the moulding: a short round drum on the plinth, rounded in its shading
-      if (Math.abs(dx) < rr) { const e = Math.sqrt(rr * rr - dx * dx) * GY / 20, top = cy0 - pH - tH;
-        if (yy <= cy0 - pH + e && yy >= top - e && yy >= top + e - 1.5 - 99 * 0) {
-          if (yy < top + e - .5) continue;                                             // its top lies under the shaft
+      const top = cy0 - pH - tH;
+      if (Math.abs(dx) < w0 && yy <= top + Math.sqrt(w0 * w0 - dx * dx) * GY / 20) continue;   // the shaft stands here, in front of what is behind it
+      // the moulding: a short round drum on the plinth, its top a lit ring round the shaft, rounded in its shading
+      if (Math.abs(dx) < rr) { const e = Math.sqrt(rr * rr - dx * dx) * GY / 20;
+        if (yy <= cy0 - pH + e && yy >= top - e) {
+          if (yy < top + e - .5) { put(x, y, base.map(c => c * (yy < top - e + 1.2 ? 1.12 : 1.28))); continue; }   // its top
           const t = (dx + rr) / (2 * rr), v = (yy - (top + e)) / (tH + .01);
           let k = (1.18 - t * .62) * (1.05 - Math.abs(v - .45) * .5); if (yy > cy0 - pH + e - 1) k *= .72;
           put(x, y, base.map(c => c * k)); continue; } }
@@ -435,7 +839,7 @@ function lightSprite(col, R) {
 }
 
 // ---------------------------------------------------------------- the world
-// extra.statue(seed): a canvas with a stone statue standing on its feet at the bottom, or nothing.
+// extra.statue(kind): a canvas with a stone statue standing on its feet at the bottom, or nothing.
 export function makeWorld(M, extra = {}) {
   const W = M.W, Hh = M.H, isFloor = (i, j) => i >= 0 && j >= 0 && i < W && j < Hh && M.floor[j * W + i] !== F.VOID;
   const isWall = t => t === B.WALL || t === B.DOOR || t === B.ARCH || t === B.GREAT;
@@ -723,6 +1127,11 @@ roomLow = new Int16Array(rooms).fill(32767); for (let k = 0; k < W * Hh; k++) if
   for (let k = 0; k < W * Hh; k++) if (arch[k]) { const i = k % W, j = (k / W) | 0, o = (ii, jj) => ii >= 0 && jj >= 0 && ii < W && jj < Hh && OUTDOOR.has(M.floor[jj * W + ii]);
     wExt[k] = arch[k].along === 1 ? o(i, j - 1) || o(i, j + 1) : o(i - 1, j) || o(i + 1, j); }
   const winOK = (i, j, f) => outsideOf(i, j, f) || wExt[j * W + i];
+  // the paintings hung round the other rooms, in turn, the new ones first, so no two side by side are alike
+  const PAINTINGS = [15, 16, 17, 18, 19, 20, 10, 11, 12, 13, 14]; let nPainting = 0;
+  // (not over a bookcase, a cupboard or anything tall standing against the wall before it)
+  const tallBefore = (i, j, f) => { const ii = f === 1 ? i : i + 1, jj = f === 1 ? j + 1 : j, n = jj * W + ii;
+    return ii < W && jj < Hh && M.block[n] === B.PROP && propHeight(M.props[M.pi[n]].type) > 40; };
   for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) {
     const k = j * W + i, t = M.block[k]; if (!isWall(t)) continue;
     if (t === B.GREAT) { if (!great) great = { i0: i, j, n: 0 }; great.n++; continue; }
@@ -739,6 +1148,7 @@ roomLow = new Int16Array(rooms).fill(32767); for (let k = 0; k < W * Hh; k++) if
         const [px, py] = wFace[k] === 1 ? [ax[0] + .9, ax[1] + 1.9] : [ax[0] + 1.9, ax[1] + .9];
         lights.push({ x: px * CELL, y: py * CELL, z: 0, col: POOL[n % 3], r: 46 });
         lights.push({ x: (px + (wFace[k] === 1 ? .6 : 1.6)) * CELL, y: (py + (wFace[k] === 1 ? 1.6 : .6)) * CELL, z: 0, col: POOL[(n + 1) % 3].map(v => v * .7), r: 34 });
+      } else if (f >= 10) { wFeat[k] = f; wFeat[nk] = f; wPart[nk] = 1;             // a painting, two cells wide
       } else if (f === 2 || f === 8) { wFeat[k] = f;
         lights.push({ x: fx * CELL, y: fy * CELL, z: (WALL_H - Math.floor(WALL_H * .47) + 4 + wBase[k]) / V, col: [255, 150, 70], r: f === 8 ? 64 : 52, flicker: hash(i, j) * 9, cellK: k });
         for (const [dx, hc] of f === 8 ? [[-5, 4], [0, 6], [5, 4]] : [[0, 3]]) { const x = (wFace[k] === 1 ? 9 : 30) + dx, fl = [20 * (i - j) - 20 + x, GY * (i + j) - WALL_H + BOT[x] + 1 + Math.floor(WALL_H * .47) - hc - 2 - wBase[k], hash(i, j + dx) * 9]; fl.cellK = k; flames.push(fl); }
@@ -758,6 +1168,9 @@ roomLow = new Int16Array(rooms).fill(32767); for (let k = 0; k < W * Hh; k++) if
         ? [[i + .2 + a * .6, j + 1], [i + .2 + b * .6, j + 1], [i + .2 + b * .6 + MOON[0] * L, j + 1 + MOON[1] * L], [i + .2 + a * .6 + MOON[0] * L, j + 1 + MOON[1] * L]]
         : [[i + 1, j + .2 + a * .6], [i + 1, j + .2 + b * .6], [i + 1 + MOON[1] * L, j + .2 + b * .6 + MOON[0] * L], [i + 1 + MOON[1] * L, j + .2 + a * .6 + MOON[0] * L]];
       if (COLOURED_RAYS) beams.push({ parts: [[quad(0, .33), g0], [quad(.33, .67), [120, 130, 170]], [quad(.67, 1), g1]], seed: hash(i, j, 5), k: .42 });
+    } else if (!besideStair && !outside && !wExt[k] && straight && along % 7 === 2 && ni < W && nj < Hh && M.block[nk] === B.WALL && wFace[nk] === wFace[k] && !wExt[nk] && !wFeat[nk]
+      && !tallBefore(i, j, wFace[k]) && !tallBefore(ni, nj, wFace[k])) {
+      const f = PAINTINGS[nPainting++ % PAINTINGS.length]; wFeat[k] = f; wFeat[nk] = f; wPart[nk] = 1;   // inside, a painting where a window would be
     } else if (!besideStair && along % 7 === 5) wFeat[k] = 3;
     else if (!besideStair && (!outside || wExt[k]) && hash(i, j, 41) < .16) wFeat[k] = 4;
     else if (besideStair || hash(i, j, 43) < .14) {
@@ -770,6 +1183,7 @@ roomLow = new Int16Array(rooms).fill(32767); for (let k = 0; k < W * Hh; k++) if
   if (great) {
     const { i0, j, n } = great;
     for (let s = 0; s < n; s += 2) lights.push({ x: (i0 + s + 1) * CELL, y: (j + 1) * CELL, z: (54 + wLift[j * W + i0]) / V, col: [110, 80, 170], r: 50 });
+    lights.push({ x: (i0 + n / 2) * CELL, y: (j + 1.2) * CELL, z: (110 + wLift[j * W + i0]) / V, col: [255, 176, 96], r: 84 });   // warm about the crucifix
     const L = 9, parts = [];
     for (let s = 0; s < 7; s++) { const a = s / 7, b = (s + 1) / 7, x0 = i0 + .5 + a * (n - 1), x1 = i0 + .5 + b * (n - 1);
       parts.push([[[x0, j + 1], [x1, j + 1], [x1 + MOON[0] * L * .6, j + 1 + L], [x0 + MOON[0] * L * .6, j + 1 + L]], GLASS[s % 5]]); }
@@ -1119,12 +1533,25 @@ roomLow = new Int16Array(rooms).fill(32767); for (let k = 0; k < W * Hh; k++) if
     }
     else if (t === B.LOW) { key = 'low' + ((i * 7 + j * 3) % 4) + ':' + slab[k] + '.' + post[k] + '.' + wLo[k] + jointKey(k) + (lowPier(k) ? 'p' : ''); make = () => lowSprite(k, i, j); }
     else if (t === B.COLUMN) { const v = M.vari[k]; key = 'col' + v; make = () => columnSprite(v === 1 ? COLH_LOW : COLH, v === 1, v === 2, v === 4); }
-    else { const P = M.props[M.pi[k]], ci = i - P.x, cj = j - P.y, st = PROPS[P.type].statue; key = P.type + P.rot + ':' + ci + ',' + cj + ':' + (st ? P.seed % 3 : P.seed % 4);
+    else { const P = M.props[M.pi[k]], ci = i - P.x, cj = j - P.y, st = PROPS[P.type].statue, sk = st ? statueFace(P) : 0;
+      key = P.type + P.rot + ':' + ci + ',' + cj + ':' + (st ? statueKind(P.seed) + 'k' + sk : P.seed % 4);
       const open = sky(i, j);                                                            // under the sky nothing fades: there is no vault
       key += open ? ':o' : '';
-      make = () => propCell(P.type, P.rot, ci, cj, P.seed % 4, st && extra.statue ? extra.statue(P.seed % 3) : null, open).canvas; }
+      make = () => propCell(P.type, P.rot, ci, cj, P.seed % 4, st && extra.statue ? extra.statue(statueKind(P.seed), sk) : null, open).canvas; }
     let s = sprites.get(key); if (!s) { s = make(); sprites.set(key, s); } return s;
   }
+  // Which way a statue looks (0..7, as the figures turn): its back to the walls near it, out into the room. With no wall
+  // near (out in the gardens) it looks at the eye, as before.
+  const statueFace = P => {
+    if (P._k !== undefined) return P._k;
+    let vx = 0, vy = 0;
+    for (let dj = -3; dj <= 3; dj++) for (let di = -3; di <= 3; di++) {
+      const i = P.x + di, j = P.y + dj, d2 = di * di + dj * dj; if (!d2 || d2 > 9) continue;
+      const out = i < 0 || j < 0 || i >= W || j >= Hh, b = out ? 0 : M.block[j * W + i];
+      if (out || wallish0(b) || M.floor[j * W + i] === F.VOID || extSolid[j * W + i]) { vx -= di / d2; vy -= dj / d2; }
+    }
+    return (P._k = Math.hypot(vx, vy) < .3 ? 1 : ((Math.round(Math.atan2(vy, vx) / (Math.PI / 4)) % 8) + 8) % 8);
+  };
   const roomAt = (x, y) => { const i = Math.floor(x / CELL), j = Math.floor(y / CELL); return i >= 0 && j >= 0 && i < W && j < Hh ? room[j * W + i] : -1; };
   // Everything standing in view, as { d: depth, draw(g) } to sort with the characters.
   // pX, pY: the priest's middle on screen; pD: his depth; wx, wy: where he stands in the world.
@@ -1204,7 +1631,10 @@ roomLow = new Int16Array(rooms).fill(32767); for (let k = 0; k < W * Hh; k++) if
       let inFront = !outside && wall && (diorama ? frontOf.has(k) : lastRoom >= 0 && frontOf.get(k)?.has(lastRoom));
       // cut down for the room he is in: what of it is that room's back wall stays up, and a corner stands on its floor
       // (standing in a doorway he is framed by it: the walls round it don't sink for him)
-      const covers = !diorama && !inDoor && h > 24 && d > pD + CELL * .3 && x < PX1 && x + 40 > PX0 && y < PY1 && y + full.height > PY0;
+      // (a pier covers him only with the shaft that shows: its width, from its foot up to where it is lost in the dark)
+      const covers = !diorama && !inDoor && h > 24 && d > pD + CELL * .3 && (t === B.COLUMN
+        ? x + 12 < PX1 - 4 && x + 28 > PX0 + 4 && y + h + GY - VAULT[1] < PY1 && y + h + GY > PY0
+        : x < PX1 && x + 40 > PX0 && y < PY1 && y + full.height > PY0);
       let keep = 0, sb = pFrom[k] >= 0 && !A ? pLv[k] * STEP_PX : base;
       if (inFront && !diorama && !A) {
         keep = keepMask(k, lastRoom);
@@ -1411,9 +1841,21 @@ roomLow = new Int16Array(rooms).fill(32767); for (let k = 0; k < W * Hh; k++) if
           if (m === l) o.x = ax - r; else if (m === rr) o.x = ax + CELL + r; else if (m === tt) o.y = ay - r; else o.y = ay + CELL + r; continue; }
         o.x += dx / d * (r - d); o.y += dy / d * (r - d);
       }
+      for (const b of bars) {                                                         // things fallen on the floor, solid to their own shape
+        if ((o.z || 0) > b.h) continue;
+        const [d, dx, dy] = barDist(b, o.x, o.y); if (d >= b.r + r) continue;
+        if (d < 1e-4) { o.x += b.ny * (b.r + r); o.y -= b.nx * (b.r + r); continue; }
+        o.x += dx / d * (b.r + r - d); o.y += dy / d * (b.r + r - d);
+      }
     }
   }
-  const solidAt = (x, y) => solid(Math.floor(x / CELL), Math.floor(y / CELL));
+  // a fallen beam: a segment with a half-width and a height to jump over
+  const bars = [];
+  const barDist = (b, x, y) => { const px = x - b.x0, py = y - b.y0, t = Math.max(0, Math.min(1, (px * b.ux + py * b.uy) / b.l2));
+    const dx = px - b.ux * t, dy = py - b.uy * t; return [Math.hypot(dx, dy), dx, dy]; };
+  function addBar(x0, y0, x1, y1, r, h = 6) { const ux = x1 - x0, uy = y1 - y0, l = Math.hypot(ux, uy) || 1;
+    bars.push({ x0, y0, ux, uy, l2: l * l, nx: ux / l, ny: uy / l, r, h }); }
+  const solidAt = (x, y) => solid(Math.floor(x / CELL), Math.floor(y / CELL)) || bars.some(b => barDist(b, x, y)[0] < b.r);
   // ---- ledges: the low solid things one can climb onto (crates, barrels, chests, benches, tables, tombs, hedges, a
   // fountain's rim…), their tops in the priest's height units; walls, cupboards, trees and lamps are too tall.
   const ledge = new Float32Array(W * Hh);
@@ -1506,6 +1948,6 @@ roomLow = new Int16Array(rooms).fill(32767); for (let k = 0; k < W * Hh; k++) if
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-in'; g.drawImage(mask, 0, 0); g.globalCompositeOperation = 'source-over';
     return { canvas: c, map: (x, y) => { const [sx, sy] = toScr(x, y); return [(sx + ox) * sc, (sy - heightAt(x, y) + oy) * sc]; } };
   }
-  return { ledgeAt, supportAt, outside: () => cur >= 0 && openRoom[cur] === 1, hidden: () => hiddenNow, focus, shownAt, warmFloor, breakWindow, gust, diorama, drawFloor, debris, blood, clearBlood, blocks, lightUp, collide, solidAt, freeNear, prefetch, floorAt, doorNear, toggleDoor, doorOpen, tick, heightAt, rooms: () => rooms,
+  return { ledgeAt, supportAt, outside: () => cur >= 0 && openRoom[cur] === 1, hidden: () => hiddenNow, focus, shownAt, warmFloor, breakWindow, gust, diorama, drawFloor, debris, blood, clearBlood, blocks, lightUp, collide, addBar, solidAt, freeNear, prefetch, floorAt, doorNear, toggleDoor, doorOpen, tick, heightAt, rooms: () => rooms,
     _debug: { sprite: (i, j, cut) => sprite(M.block[j * W + i], i, j, j * W + i, cut), feat: (i, j) => wFeat[j * W + i], face: (i, j) => wFace[j * W + i] } };
 }

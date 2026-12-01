@@ -1,32 +1,58 @@
 // The priest in the Cathedral of Our Lady of the Souls (src/cathedral.js), against the demon's ten, with health, stamina, five weapons, the
 // roll, prayer and the crucifix, and a great deal of blood. Plus a gallery of every animation in all eight facings.
-import { ANIMS, bake, animsFor, animInfo, OX, OY, CINE, bakeCine } from './priest.js?v=323f798';
-import { WEAPONS, WEAPON_IDS } from './weapons.js?v=323f798';
-import { toScreen } from './raster.js?v=323f798';
-import { ENEMIES, ENEMY_IDS, ENEMY_ANIMS, bakeEnemy, bakeFaithful, bakeDemon, DEMON } from './enemies.js?v=323f798';
-import { createIntro } from './intro.js?v=323f798';
-import { Sheet, loadPacked } from './atlas.js?v=323f798';
-import { initTouch } from './touch.js?v=323f798';
-import { initGamepad } from './gamepad.js?v=323f798';
-import { MOBILE, PERF } from './device.js?v=323f798';
-import * as SFX from './sfx.js?v=323f798';
-import { K as GK, V as GV } from './view.js?v=323f798';
-import { build as buildCathedral, CELL } from './cathedral.js?v=323f798';
-import { makeWorld } from './world.js?v=323f798';
-import { createMap } from './map.js?v=323f798';
+import { ANIMS, bake, animsFor, animInfo, OX, OY, CINE, bakeCine, P_ } from './priest.js?v=de6aade';
+import { bakeFig } from './fig.js?v=de6aade';
+import { WEAPONS, WEAPON_IDS } from './weapons.js?v=de6aade';
+import { toScreen } from './raster.js?v=de6aade';
+import { ENEMIES, ENEMY_IDS, ENEMY_ANIMS, bakeEnemy, bakeFaithful, bakeDemon, DEMON, FAITHFUL } from './enemies.js?v=de6aade';
+import { createIntro } from './intro.js?v=de6aade';
+import { Sheet, loadPacked } from './atlas.js?v=de6aade';
+import { initTouch } from './touch.js?v=de6aade';
+import { initGamepad } from './gamepad.js?v=de6aade';
+import { MOBILE, PERF } from './device.js?v=de6aade';
+import * as SFX from './sfx.js?v=de6aade';
+import { K as GK, V as GV } from './view.js?v=de6aade';
+import { build as buildCathedral, CELL } from './cathedral.js?v=de6aade';
+import { makeWorld } from './world.js?v=de6aade';
+import { createMap } from './map.js?v=de6aade';
 
 // The map, and what draws it and keeps everyone out of its walls.
-// Statues are the game's own figures carved in pale stone: a saint holding up the cross, a hooded virgin, a kneeling monk.
+// Statues are the game's own figures carved in pale stone: 0 a saint holding up the cross, 1 a hooded virgin, 2 a kneeling
+// monk, 3 Our Lady (veiled, hands joined, a gold halo), 4 an angel (feathered wings), 5 a saint reading from his book.
 const statues = [];
-function statue(kind) {
-  if (statues[kind]) return statues[kind];
-  const s = kind === 0 ? bake('cross', 2, 1, '') : kind === 1 ? bakeEnemy('acolito', 'idle', 0, 1) : bake('pray', 5, 1, '');
+const STATUE_STAND = P_({ pel: [0, 0, 29.6], lean: .04, head: [.12, 0, 0], armL: [.5, -.36, 1.6], armR: [.5, -.36, 1.6] });
+const ANGEL_LOOK = { skin: 'flesh', top: 'linen', robe: { key: 'linen', len: .95 }, sleeve: 'linen', hair: 'wild', hairKey: 'brownhair', eyes: 'white' };
+// k: the way it looks (0..7, as the figures turn; 1 at the eye).
+function statue(kind, k = 1) {
+  const id = kind * 8 + k;
+  if (statues[id]) return statues[id];
+  const s = kind === 0 ? bake('cross', 2, k, '') : kind === 1 ? bakeEnemy('acolito', 'idle', 0, k) : kind === 2 ? bake('pray', 5, k, '')
+    : kind === 3 ? bakeFig(STATUE_STAND, FAITHFUL[3].look, k) : kind === 4 ? bakeFig(STATUE_STAND, ANGEL_LOOK, k) : bakeCine('mass', 0, k);
   const src = new ImageData(new Uint8ClampedArray(s.d.buffer.slice(0)), s.w, s.h), d = src.data;
   for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; const t = Math.pow((d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11) / 255, .75);
     d[i] = 64 + t * 156; d[i + 1] = 60 + t * 150; d[i + 2] = 60 + t * 144; }
   const full = document.createElement('canvas'); full.width = s.w; full.height = s.h; full.getContext('2d').putImageData(src, 0, 0);
-  const c = document.createElement('canvas'); c.width = 40; c.height = 76; c.getContext('2d').drawImage(full, OX - 20, OY - 74, 40, 76, 0, 0, 40, 76);
-  return statues[kind] = c;
+  const c = document.createElement('canvas'); c.width = 40; c.height = 76; const g = c.getContext('2d');
+  // where the figure's head is: its topmost row, and the middle of that row
+  const fig = document.createElement('canvas'); fig.width = 40; fig.height = 76; const fg = fig.getContext('2d'); fg.drawImage(full, OX - 20, OY - 74, 40, 76, 0, 0, 40, 76);
+  const a = fg.getImageData(0, 0, 40, 76).data; let top = 76, hx = 20;
+  for (let y = 0; y < 76 && top === 76; y++) { let n = 0, sx = 0; for (let x = 0; x < 40; x++) if (a[(y * 40 + x) * 4 + 3] > 128) { n++; sx += x; } if (n) { top = y; hx = Math.round(sx / n); } }
+  const px = (x, y, col) => { g.fillStyle = `rgb(${col})`; g.fillRect(x, y, 1, 1); };
+  const away = k >= 4 && k <= 6;                                          // seen from behind: the wings come over the figure
+  if (away) g.drawImage(fig, 0, 0);
+  if (kind === 4) {                                                       // the wings, folded up behind the shoulders, feather by feather
+    for (const side of [-1, 1]) for (let y = 0; y < 30; y++) {
+      const reach = Math.round(3 + Math.sin(Math.min(1, y / 22) * Math.PI * .9) * 9 - Math.max(0, y - 22) * .9), y0 = top + 4 + y - 10;
+      for (let x = 1; x <= reach; x++) { const edge = x === reach || y === 0, feather = (x + y * 2) % 5 === 0 || (y > 8 && (y + x) % 4 === 0);
+        px(hx + side * (2 + x) - (side < 0 ? 1 : 0), y0, edge ? [52, 48, 50] : feather ? [130, 124, 126] : side < 0 ? [196, 190, 188] : [166, 160, 160]); }
+    }
+  }
+  if (!away) g.drawImage(fig, 0, 0);
+  if (kind === 3 || kind === 4) {                                         // a gold halo behind the head
+    const cy = top + 4;
+    for (let y = -7; y <= 7; y++) for (let x = -7; x <= 7; x++) { const r = Math.hypot(x, y * 1.15); if (r > 5.6 && r < 7 && y < 3 && a[((cy + y) * 40 + hx + x) * 4 + 3] < 128) px(hx + x, cy + y, y < -2 ? [236, 196, 96] : [190, 146, 58]); }
+  }
+  return statues[id] = c;
 }
 const MAP = buildCathedral(), WORLD = makeWorld(MAP, { statue, lowFx: MOBILE }), CHART = createMap(MAP, n => WORLD.doorOpen(n), (w, h) => WORLD.diorama(w, h));
 

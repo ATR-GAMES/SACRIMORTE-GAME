@@ -10,7 +10,7 @@
 // A thing several cells wide is drawn cell by cell (each cell a sprite sorted with the characters).
 // Rotation: 0 as defined (the front looks south, +y), 1 front west, 2 front north, 3 front east.
 
-import { GY, DH, ZS, thinUp } from './view.js?v=323f798';
+import { GY, DH, ZS, thinUp } from './view.js?v=de6aade';
 
 const clamp8 = v => v < 0 ? 0 : v > 255 ? 255 : v | 0;
 const hash = (a, b, c = 0) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1440662683); h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
@@ -282,6 +282,28 @@ export const PROPS = {
     ...stem(.58, .46, 21, 30, .025, 'darkleaf'), C(.58, .46, .06, 29, 32, 'red'), C(.58, .46, .025, 31, 33, 'gold'),
     ...stem(.48, .58, 21, 31, .025, 'darkleaf'), C(.48, .58, .065, 30, 33, 'linen'), C(.48, .58, .025, 32, 34, 'gold'),
     ...stem(.54, .55, 21, 28, .025, 'darkleaf'), C(.54, .55, .055, 27, 30, 'red'), C(.54, .55, .02, 29, 31, 'gold')] },
+  // White lilies in a tall bronze vase: a turned foot, a slender body, broad leaves, and on long stems the trumpets
+  // opening upward, a gold stamen in each.
+  lilyvase: { fp: [1, 1], shapes: [
+    C(.5, .5, .2, 0, 2, 'stone', .18), C(.5, .5, .1, 2, 6, 'bronze', .08), C(.5, .5, .09, 6, 8, 'bronze', .17), C(.5, .5, .17, 8, 18, 'bronze', .13),
+    C(.5, .5, .13, 18, 20, 'bronze', .15), C(.5, .5, .16, 20, 21, 'gold'),
+    ...ball(.5, .5, 24, .2, .7, 'darkleaf'), ...ball(.38, .52, 27, .12, 1, 'leaf'), ...ball(.6, .46, 28, .11, 1, 'leaf'),
+    ...[[.5, .5, 44], [.36, .44, 38], [.64, .42, 40], [.4, .62, 35], [.62, .6, 37]].flatMap(([x, y, z]) => [C(x, y, .018, 21, z - 4, 'darkleaf'),
+      C(x, y, .03, z - 5, z - 2, 'linen', .05), C(x, y, .05, z - 2, z + 2, 'linen', .1), C(x, y, .02, z, z + 2.5, 'gold')]),
+    ...[[.44, .56, 31], [.57, .5, 33]].flatMap(([x, y, z]) => [C(x, y, .018, 21, z, 'darkleaf'), C(x, y, .035, z, z + 4, 'linen', .02)])] },
+  // A pale stone urn crowned with a dome of roses, white and red among dark leaves.
+  rosevase: { fp: [1, 1], shapes: [
+    [.24, .24, 0, .76, .76, 3, 'stone'], C(.5, .5, .1, 3, 7, 'pale', .08), C(.5, .5, .08, 7, 9, 'pale', .2), C(.5, .5, .2, 9, 16, 'pale', .26),
+    C(.5, .5, .27, 16, 18, 'pale'), C(.5, .5, .28, 17, 18.5, 'gold'),
+    ...ball(.5, .5, 23, .28, .6, 'darkleaf'), ...ball(.5, .5, 27, .2, .7, 'leaf'),
+    ...[[.3, .42, 22, 'linen'], [.68, .38, 23, 'linen'], [.5, .3, 26, 'red'], [.36, .66, 24, 'red'], [.66, .64, 23, 'linen'], [.5, .5, 30, 'linen'], [.4, .44, 28, 'red'], [.62, .52, 28, 'linen'], [.52, .72, 21, 'linen']]
+      .flatMap(([x, y, z, m]) => ball(x, y, z, .075, .9, m, 5))] },
+  // A great stone pot of ferns: fronds arching out every way from its heart, paler at their tips.
+  fernpot: { fp: [1, 1], shapes: [
+    [.2, .2, 0, .8, .8, 3, 'stone'], C(.5, .5, .24, 3, 5, 'stone', .2), C(.5, .5, .2, 5, 14, 'stone', .3), C(.5, .5, .32, 14, 17, 'pale'), C(.5, .5, .27, 16, 17.5, 'darkwood'),
+    ...ball(.5, .5, 22, .2, .9, 'darkleaf'),
+    ...rows(8, i => { const a = i / 8 * Math.PI * 2 + .3; return [.16, .28, .38].flatMap((d, n) => ball(.5 + Math.cos(a) * d, .5 + Math.sin(a) * d, 26 - n * 3 + (i & 1) * 2, .13 - n * .025, .8, n === 2 ? 'paleleaf' : n ? 'leaf' : 'darkleaf', 6)); }),
+    ...ball(.5, .5, 31, .14, 1, 'leaf'), ...ball(.5, .5, 35, .08, 1, 'paleleaf')] },
   globe: { fp: [1, 1], shapes: [C(.5, .5, .16, 0, 3, 'darkwood', .1), C(.5, .5, .03, 3, 16, 'darkwood'), C(.5, .5, .16, 16, 20, 'globe', .26), C(.5, .5, .27, 20, 28, 'globe'), C(.5, .5, .26, 28, 32, 'globe', .12), [.2, .47, 23, .8, .53, 25, 'brass']] },
   stairs: { fp: [3, 3], shapes: rows(10, i => { const a = i / 10 * Math.PI * 2; const x = 1.5 + Math.cos(a) * .8, y = 1.5 + Math.sin(a) * .8; return [[x - .45, y - .45, 0, x + .45, y + .45, 6 + i * 9, 'stone']]; }).concat([C(1.5, 1.5, .22, 0, 100, 'stone')]) },
   // ---- the nave's furnishings
@@ -331,6 +353,9 @@ export const propLights = (type, rot) => turned(type, rot).lights;
 // Where its flames are ([x, y, z] in its footprint, z in pixels), for the glow drawn round each.
 export const propFlames = (type, rot) => turned(type, rot).shapes.filter(s => s[s[0] === 'C' ? 6 : 6] === 'flame').map(s => s[0] === 'C' ? [s[1], s[2], s[5]] : [(s[0] + s[3]) / 2, (s[1] + s[4]) / 2, s[5]]);
 const zTop = s => s[0] === 'C' ? s[5] : s[5];
+// Which statue stands on a pedestal: a seed of 1000 + n asks for statue n (src/main.js), any other seed (0..255) one of
+// the first three.
+export const statueKind = seed => seed >= 1000 ? seed - 1000 : seed % 3;
 export const propHeight = type => Math.ceil(Math.max(...PROPS[type].shapes.map(zTop)) * ZS) + (PROPS[type].statue ? 66 : 0);
 
 // ---------------------------------------------------------------- the renderer

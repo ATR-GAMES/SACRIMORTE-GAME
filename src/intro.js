@@ -3,9 +3,10 @@
 // A timeline of shots and events. main.js hands in what it needs (env) and asks, each frame: how wide the shot is and
 // where it looks, what to draw in the world (the faithful, the demon, the priest's own poses, flying glass), what lights
 // there are, and what goes over the screen (black bars, titles, words). Esc, Enter or Space skips it.
-import { toScreen } from './view.js?v=323f798';
-import { CELL } from './cathedral.js?v=323f798';
-import { FAITHFUL, FAITHFUL_ANIMS, DEMON } from './enemies.js?v=323f798';
+import { toScreen } from './view.js?v=de6aade';
+import { CELL } from './cathedral.js?v=de6aade';
+import { FAITHFUL, FAITHFUL_ANIMS, DEMON } from './enemies.js?v=de6aade';
+import { crossPiece } from './world.js?v=de6aade';
 
 const GLASS = [[118, 56, 168], [156, 70, 172], [196, 64, 86], [220, 164, 72], [66, 82, 176], [180, 40, 60], [230, 220, 240]];
 const STONE = [[92, 86, 80], [70, 66, 62], [116, 108, 98], [52, 48, 46], [138, 128, 114], [40, 36, 36]];
@@ -198,6 +199,36 @@ export function createIntro(env) {
       { kind: 'cross', x: pl.x + 8, y: pl.y + 6, z: 24, vx: 32, vy: 28, vz: 78, settled: false },
     );
   }
+  // The great crucifix snaps as the demon bursts in: its top half stays hanging, the bottom half drops, tips forward off
+  // the wall and lies on its back on the floor (painted there, like the rubble).
+  const PIECE = crossPiece(), P_DROP = .3, P_TIP = .62, fx = wx, fy = wy + 6;
+  let pieceImg = null;
+  function pieceCanvas() {
+    if (pieceImg) return pieceImg;
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of PIECE.hung) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    const c = document.createElement('canvas'); c.width = x1 - x0 + 1; c.height = y1 - y0 + 1; const g = c.getContext('2d');
+    for (const [x, y, col] of PIECE.hung) { g.fillStyle = `rgb(${col.map(v => Math.round(v))})`; g.fillRect(x - x0, y - y0, 1, 1); }
+    return (pieceImg = { c, x0, y0 });
+  }
+  function pieceDown(quiet) {
+    if (st.pieceDown) return; st.pieceDown = true; st.piece = null;
+    const [sx, sy] = toScreen(fx, fy, 0), X = Math.round(sx), Y = Math.round(sy - WORLD.heightAt(fx, fy + 4)), g = WORLD.debris || WORLD.blood;
+    for (const [dx, dy, col] of PIECE.lying) { g.fillStyle = `rgb(${col.map(v => Math.round(v))})`; g.fillRect(X + dx, Y + dy, 1, 1); }
+    const [bx, by, br] = PIECE.bar; WORLD.addBar(fx, fy, fx + bx, fy + by, br);           // solid where it lies
+    if (quiet) return;
+    SFX.stomp(0); st.shake = Math.max(st.shake, .7);
+    addDust(fx - 40, fy + 20, 2, 16, 25, 80, 10, 45);
+    for (let n = 0; n < 26; n++) { const a = Math.random() * Math.PI * 2, sp = 30 + Math.random() * 110;   // splinters
+      shards.push({ x: fx - 60 + Math.random() * 50, y: fy + 10 + Math.random() * 30, z: 3, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: 60 + Math.random() * 110,
+        col: [[110, 72, 44], [86, 55, 34], [206, 168, 116]][n % 3], s: Math.random() < .3 ? 4 : 3, spin: Math.random() * 6, stone: true }); }
+  }
+  function drawPiece(g, ox, oy) {
+    const P = pieceCanvas(), t = st.piece.t, h = WORLD.heightAt(fx, fy + 4), fall = Math.max(0, PIECE.nailZ - PIECE.foot);
+    const [nx, ny] = toScreen(wx, wy, 0), nailX = nx + ox, nailY = ny - h - PIECE.nailZ + oy;
+    const drop = fall * Math.min(1, t / P_DROP) ** 2, tip = t < P_DROP ? 0 : ((t - P_DROP) / (P_TIP - P_DROP)) ** 2 * -1.45;
+    g.save(); g.translate(Math.round(nailX), Math.round(nailY + drop + PIECE.foot)); g.rotate(tip);   // about its foot
+    g.drawImage(P.c, P.x0, P.y0 - PIECE.foot); g.restore();
+  }
   function setDemon(anim, k) {
     if (!st.demon) return;
     st.demon.anim = anim; st.demon.t = 0;
@@ -211,6 +242,7 @@ export function createIntro(env) {
     once('preFlash', 11.75, () => { st.bolt = 1; SFX.stomp(0); st.shake = .45; });
     // the demon bursts through it in a fast straight swoop, surges up, then slams down into the floor
     once('burst', 12, () => { shatter(false); st.slow = .14; WORLD.gust?.(wx, wy + 4 * C, 12 * C, 1, .55); st.demon = { x: wx, y: wy - C, z: 115, anim: 'swoop', t: 0, k: 2 }; SFX.cry('obispo', 'death', 0); st.mood = 'fear'; st.moodT = 0; });
+    once('crossSnap', 12.05, () => { st.piece = { t: 0 }; SFX.stomp(0); });             // the crucifix snaps across, its bottom half falls
     once('fall', 12.2, () => { st.priest = { name: 'fall', t: 0, k: 2 }; dropItems(); }); // thrown back onto the floor, dropping Bible & Cross
     once('cower', 13.0, () => { st.priest = { name: 'cower', t: 0, k: 2 }; });
     once('land', 12.85, () => { setDemon('land', 6); });                                  // dives straight down toward the stone
@@ -315,6 +347,7 @@ export function createIntro(env) {
         }
       }
     }
+    if (st.piece) { st.piece.t += adt; if (st.piece.t >= P_TIP) pieceDown(false); }
     if (st.priest) st.priest.t += adt;
     if (st.active && st.t >= 12.2 && st.t < 31.4) {
       pl.y = pl0[1] + .55 * C * ease((st.t - 12.2) / .55);
@@ -383,9 +416,10 @@ export function createIntro(env) {
   function finish() {
     if (!st.active) return;
     const wasBroken = st.fired.has('burst'), wasCrater = st.fired.has('landHit');
-    for (const key of ['burst', 'fall', 'cower', 'land', 'landHit', 'stare', 'curse', 'curseHit', 'stand', 'leave', 'turnF', 'rise', 'pickup', 'grabItems', 'stood']) st.fired.add(key);
+    for (const key of ['burst', 'crossSnap', 'fall', 'cower', 'land', 'landHit', 'stare', 'curse', 'curseHit', 'stand', 'leave', 'turnF', 'rise', 'pickup', 'grabItems', 'stood']) st.fired.add(key);
     if (!wasBroken) shatter(true);
     if (!wasCrater) paintCrater(dx0, dy0);
+    pieceDown(true);
     if (!st.roofPainted) paintRoofRubble(dx0, dy0);
     dropped.length = 0;
     pl.x = pl0[0]; pl.y = pl0[1];
@@ -428,6 +462,7 @@ export function createIntro(env) {
         }
       } });
     }
+    if (st.piece) out.push({ d: fx + fy + C * .6, draw: g => drawPiece(g, ox, oy) });
     const D = st.demon;
     if (D) {
       const A = DEMON.anims[D.anim], raw = Math.floor(D.t * A.fps), fr = A.loop === false ? Math.min(A.n - 1, raw) : raw % A.n;

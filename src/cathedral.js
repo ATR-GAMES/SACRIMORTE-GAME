@@ -6,7 +6,7 @@
 // to the street.
 // One cell is about a metre. x runs west → east, y north → south. Floors stand at levels (one step = STEP_PX on
 // screen): the street at 0, the church and terrace at 2, the dais at 5, the library and organ loft upstairs at 8.
-import { footprint } from './props.js?v=323f798';
+import { footprint } from './props.js?v=de6aade';
 
 export const CELL = 20 * Math.SQRT2;            // world units per cell
 export const NAME = 'Catedral de Nuestra Señora de las Ánimas';
@@ -125,43 +125,50 @@ export function build() {
   [34, 40, 51, 55].forEach((x, n) => engaged(x, 73, n));
   [17, 23, 30].forEach((x, n) => engaged(x, 6, n));
 
-  // ---------------------------------------------------------------- the sanctuary
+  // ---------------------------------------------------------------- the hall of the mass: the sanctuary and the nave
+  // Laid out in mirror about the runner (cell x ↔ 89 − x): the altar the heart of it, the great crucifix over it on the
+  // window (src/world.js), five pews either side at the front, the back of the nave left open, and down the west aisle
+  // the same bay again and again between the piers. The east aisle, by the low wall nearest the eye, keeps low things.
+  // Statues: seed 1000 + n is statue n (src/main.js): 0 the saint with the cross, 2 the kneeling monk, 3 Our Lady,
+  // 4 an angel, 5 the saint with his book.
+  const pair = (type, x, y, rot = 0, sd, sd2) => { prop(type, x, y, rot, sd); const [w] = footprint(type, rot); prop(type, 90 - x - w, y, rot === 1 ? 3 : rot === 3 ? 1 : rot, sd2 ?? sd); };
+  const SAINT = n => 1000 + n;
+  // the sanctuary: the altar, tall candles beside it, lilies before the crucifix, the two chairs, credences against the
+  // side walls, Our Lady and the saint with his book either side, a candle tree at each corner of the dais
   prop('altar', 42, 10);
-  prop('cathedra', 45, 7);
-  prop('credence', 40, 7); prop('credence', 49, 7);
-  for (const [x, y] of [[38, 7], [52, 7], [39, 12], [51, 12], [39, 18], [51, 18]]) prop('candelabrum', x, y);
-  prop('vase', 41, 14); prop('vase', 49, 14); prop('lectern', 42, 19);
-  prop('grate', 36, 19);
-  prop('chandelier2', 44, 21); prop('chandelier2', 44, 31);
-  // saints either side of the altar (the new pedestals' saints chosen: 12 the one with the cross, 13 the hooded one), tall candles beside it, a candle tree at each corner of the dais, lilies
-  prop('pedestal', 37, 10, 0, 12); prop('pedestal', 53, 10, 0, 13);
-  prop('candlestick', 41, 10); prop('candlestick', 48, 10);
-  prop('candletree', 35, 15); prop('candletree', 54, 15);
-  prop('flowerurn', 43, 8); prop('flowerurn', 47, 8);
-  // the nave: a few groups of dark carved pews either side of the runner (not row on row), open floor between them
-  const pews = [[37, 21], [37, 24], [37, 27], [47, 21], [47, 24], [47, 27], [37, 46], [37, 49], [47, 51], [47, 54]];
+  pair('candlestick', 41, 10);
+  pair('lilyvase', 43, 6);
+  pair('candelabrum', 38, 6);
+  pair('cathedra', 40, 8);
+  pair('credence', 36, 6);
+  pair('pedestal', 37, 10, 0, SAINT(3), SAINT(5));
+  pair('rosevase', 39, 13);
+  pair('candletree', 36, 15);
+  // at the foot of the steps: candelabra either side, ferns by the walls, the one lectern to the side of the runner
+  pair('candelabrum', 39, 18);
+  pair('fernpot', 37, 19);
+  prop('lectern', 41, 19);
+  // the nave: five pews either side of the runner at the front, all facing the altar
+  const pews = [];
+  for (const y of [24, 27, 30, 33, 36]) pews.push([37, y], [47, y]);
   for (const [x, y] of pews) prop('pew', x, y);
-  prop('pulpit', 54, 22);
-  for (const y of [42, 53, 63]) prop('chandelier2', 44, y);
-  for (const y of [40, 52]) { prop('votives', 34, y, 1); prop('pedestal', 55, y); }
-  // the west aisle, under the windows: side altars with their candles, saints, urns and plants
-  prop('candletree', 34, 23); prop('planter', 34, 25);
-  prop('urn', 34, 32); prop('pedestal', 35, 34, 0, 13);
-  prop('candlestick', 34, 36); prop('sidealtar', 34, 37, 3); prop('candlestick', 34, 39);
-  prop('pedestal', 34, 44, 0, 12); prop('planter', 34, 47);
-  prop('candlestick', 34, 49); prop('sidealtar', 34, 50, 3); prop('rugv', 35, 49, 1);
-  prop('candletree', 34, 57); prop('urn', 34, 60); prop('pedestal', 35, 62, 0, 13); prop('planter', 34, 65);
-  // the east aisle, by the low wall nearest the eye: only low things and a few tall lights
-  prop('planter', 55, 26); prop('candletree', 55, 33); prop('urn', 55, 46); prop('ironlamp', 55, 58); prop('flowerurn', 55, 64);
-  // the open floor between the groups of pews: a lectern on a rug, a ceremonial table with its candles, a cross
-  prop('lectern', 39, 34); prop('rugv', 38, 35); prop('candletree', 42, 35);
-  prop('candlestick', 48, 35); prop('ctable', 49, 35); prop('candlestick', 50, 35); prop('flowerurn', 51, 37);
-  prop('crossstand', 48, 41); prop('urn', 51, 44);
-  prop('pedestal', 39, 41, 0, 12); prop('planter', 41, 42);
-  // the back of the nave, by the great arch: holy water either side of the runner, saints, lamps
-  prop('stoup', 42, 64); prop('stoup', 47, 64);
-  prop('pedestal', 38, 58, 0, 13); prop('ironlamp', 40, 62); prop('urn', 38, 65);
-  prop('pedestal', 51, 60, 0, 12); prop('ironlamp', 49, 58); prop('candletree', 52, 65);
+  // two great chandeliers over the open back of the nave, where the fighting is
+  for (const y of [45, 57]) prop('chandelier2', 44, y);
+  // the west aisle: a bay between each pair of piers — a saint between two vases, or a side altar between candles —
+  // each group close against the wall in the middle of its bay, so the aisle runs clear past it
+  prop('candletree', 34, 23);
+  prop('lilyvase', 34, 32); prop('pedestal', 34, 33, 0, SAINT(4)); prop('lilyvase', 34, 34);
+  prop('candlestick', 34, 37); prop('sidealtar', 34, 38, 3); prop('candlestick', 34, 40);
+  prop('fernpot', 34, 44); prop('pedestal', 34, 45, 0, SAINT(3)); prop('fernpot', 34, 46);
+  prop('candlestick', 34, 49); prop('sidealtar', 34, 50, 3); prop('candlestick', 34, 52);
+  prop('lilyvase', 34, 56); prop('pedestal', 34, 57, 0, SAINT(5)); prop('lilyvase', 34, 58);
+  prop('fernpot', 34, 62); prop('pedestal', 34, 63, 0, SAINT(0)); prop('fernpot', 34, 64);
+  // the east aisle: roses, low, and a candle tree for light (its doorways left clear)
+  for (const y of [23, 33, 35, 38, 49, 51, 63]) prop('rosevase', 55, y);
+  prop('candletree', 55, 34); prop('candletree', 55, 50);
+  // the back of the nave, against the wall by the great arch: holy water either side of the way in, an angel by each
+  pair('stoup', 40, 66);
+  pair('pedestal', 39, 66, 0, SAINT(4));
   // narthex and towers
   prop('font', 37, 70); prop('font', 51, 70); prop('bench', 34, 69, 0); prop('candelabrum', 41, 72); prop('candelabrum', 48, 72); prop('chandelier2', 44, 69);
   prop('stairs', 28, 67); prop('crate', 26, 73); prop('barrel', 27, 73); prop('stairs', 58, 67); prop('crate', 63, 73); prop('chest', 62, 73);
@@ -273,7 +280,7 @@ export function build() {
   const congregation = [];
   { let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
     for (const [x0, y] of [...pews].sort((a, b) => a[1] - b[1])) for (const dx of [1.15, 2.35, 3.55, 4.75]) {
-      if (congregation.length < 12 && rnd() < .65) congregation.push({ x: x0 + dx + OX, y: y + .36 + OY, n: rnd() * 4 | 0 });
+      if (congregation.length < 12 && rnd() < .38) congregation.push({ x: x0 + dx + OX, y: y + .36 + OY, n: rnd() * 4 | 0 });
     } }
   // Where the demon comes in and where he stands.
   const windowAt = [45 + OX, 5 + OY + 1], demonAt = [45 + OX, 16 + OY];
@@ -389,12 +396,14 @@ export function build() {
   // (the west wall of the sanctuary and the nave, the north wall either side of the great window; elsewhere src/world.js
   // dresses the walls itself). 0 bare stone, 1 a stained-glass window (this cell and the next south), 2 a candle on a
   // bracket, 3 a pilaster, 4 a banner, 6 a tapestry, 7 a niche with a saint, 8 a three-candle wall candelabrum, 9 a carved
-  // panel. The windows only where open air lies behind the wall (the graveyard), one in each bay between the piers.
+  // panel, 10–14 a painting in a gold frame (this cell and the next south): 10 Our Lady, 11 the Sacred Heart, 12 an angel,
+  // 13 a saint with his cross, 14 Calvary. The windows only where open air lies behind the wall (the graveyard), one in
+  // each bay between the piers, a painting beside it.
   const wallArt = [];
-  { const west = { 6: 0, 7: 8, 8: 0, 9: 6, 10: 0, 11: 7, 12: 8, 13: 0, 14: 4, 15: 9, 16: 7, 17: 8, 18: 0, 19: 6, 20: 0, 21: 4,
-      22: 8, 23: 4, 24: 3, 25: 6, 26: 0, 30: 0, 31: 7, 32: 8, 33: 4, 34: 9, 35: 0,
-      36: 3, 37: 8, 38: 1, 40: 0, 41: 4, 42: 3, 43: 7, 44: 1, 46: 8, 47: 0, 48: 3, 49: 6, 50: 1, 52: 0, 53: 8,
-      54: 3, 55: 4, 56: 1, 58: 7, 59: 0, 60: 3, 61: 8, 62: 1, 64: 9, 65: 4, 66: 0 };
+  { const west = { 6: 0, 7: 8, 8: 0, 9: 11, 11: 0, 12: 8, 13: 0, 14: 10, 16: 4, 17: 8, 18: 0, 19: 6, 20: 0, 21: 4,
+      22: 8, 23: 4, 24: 3, 25: 8, 26: 0, 30: 0, 31: 12, 33: 8, 34: 14,
+      36: 3, 37: 8, 38: 1, 40: 13, 42: 3, 43: 8, 44: 1, 46: 10, 48: 3, 49: 8, 50: 1, 52: 11,
+      54: 3, 55: 8, 56: 1, 58: 12, 60: 3, 61: 8, 62: 1, 64: 14, 66: 0 };
     for (const y in west) wallArt.push([33 + OX, +y + OY, west[y]]);
     for (const [x, f] of [[34, 0], [35, 4], [36, 8], [53, 8], [54, 4], [55, 0]]) wallArt.push([x + OX, 5 + OY, f]); }
   return { grass, congregation, windowAt, demonAt, name: NAME, W, H, OX, OY, floor, block, vari, pi, props, skipped, zones, doors, level, wallArt,
