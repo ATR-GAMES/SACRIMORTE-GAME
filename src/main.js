@@ -1,20 +1,20 @@
 // The priest in the Cathedral of Our Lady of the Souls (src/cathedral.js), against the demon's ten, with health, stamina, five weapons, the
 // roll, prayer and the crucifix, and a great deal of blood. Plus a gallery of every animation in all eight facings.
-import { ANIMS, bake, animsFor, animInfo, OX, OY, CINE, bakeCine, P_ } from './priest.js?v=40939b5';
-import { bakeFig } from './fig.js?v=40939b5';
-import { WEAPONS, WEAPON_IDS } from './weapons.js?v=40939b5';
-import { toScreen } from './raster.js?v=40939b5';
-import { ENEMIES, ENEMY_IDS, ENEMY_ANIMS, bakeEnemy, bakeFaithful, bakeDemon, DEMON, FAITHFUL } from './enemies.js?v=40939b5';
-import { createIntro } from './intro.js?v=40939b5';
-import { Sheet, loadPacked } from './atlas.js?v=40939b5';
-import { initTouch } from './touch.js?v=40939b5';
-import { initGamepad } from './gamepad.js?v=40939b5';
-import { MOBILE, PERF } from './device.js?v=40939b5';
-import * as SFX from './sfx.js?v=40939b5';
-import { K as GK, V as GV } from './view.js?v=40939b5';
-import { build as buildCathedral, CELL } from './cathedral.js?v=40939b5';
-import { makeWorld } from './world.js?v=40939b5';
-import { createMap } from './map.js?v=40939b5';
+import { ANIMS, bake, animsFor, animInfo, OX, OY, CINE, bakeCine, P_ } from './priest.js?v=2e7bcbd';
+import { bakeFig } from './fig.js?v=2e7bcbd';
+import { WEAPONS, WEAPON_IDS } from './weapons.js?v=2e7bcbd';
+import { toScreen } from './raster.js?v=2e7bcbd';
+import { ENEMIES, ENEMY_IDS, ENEMY_ANIMS, bakeEnemy, bakeFaithful, bakeDemon, DEMON, FAITHFUL } from './enemies.js?v=2e7bcbd';
+import { createIntro } from './intro.js?v=2e7bcbd';
+import { Sheet, loadPacked } from './atlas.js?v=2e7bcbd';
+import { initTouch } from './touch.js?v=2e7bcbd';
+import { initGamepad } from './gamepad.js?v=2e7bcbd';
+import { MOBILE, PERF } from './device.js?v=2e7bcbd';
+import * as SFX from './sfx.js?v=2e7bcbd';
+import { K as GK, V as GV } from './view.js?v=2e7bcbd';
+import { build as buildCathedral, CELL } from './cathedral.js?v=2e7bcbd';
+import { makeWorld } from './world.js?v=2e7bcbd';
+import { createMap } from './map.js?v=2e7bcbd';
 
 // The map, and what draws it and keeps everyone out of its walls.
 // Statues are the game's own figures carved in pale stone: 0 a saint holding up the cross, 1 a hooded virgin, 2 a kneeling
@@ -62,7 +62,7 @@ const CLIP = new URLSearchParams(location.search).has('clip');
 const hud = document.getElementById('hud'), load = document.getElementById('load'), deathEl = document.getElementById('death'), pauseEl = document.getElementById('pause');
 const DIRS = ['SE', 'S', 'SO', 'O', 'NO', 'N', 'NE', 'E'];
 const NAMES = { idle: 'quieto', walk: 'caminar', run: 'correr', crouch: 'agachado', cwalk: 'agachado andando', jump: 'salto', roll: 'rodar',
-  interact: 'interactuar', cross: 'crucifijo', parry: 'parry (cubrirse)', shove: 'empujar', pray: 'rezar', hurt: 'herido', death: 'muerte', clean: 'limpiarse la sangre' };
+  interact: 'interactuar', door: 'abrir puerta', cross: 'crucifijo', parry: 'parry (cubrirse)', shove: 'empujar', pray: 'rezar', hurt: 'herido', death: 'muerte', clean: 'limpiarse la sangre' };
 const nameOf = (a, wid) => a.startsWith('atk') ? `golpe ${a[3]}: ${WEAPONS[wid].blows[+a[3] - 1].name}` : NAMES[a];
 const wname = wid => wid ? WEAPONS[wid].name : 'sin arma';
 const ENAMES = { idle: 'quieto', walk: 'caminar', atk: 'ataque', hurt: 'herido', death: 'muerte' };
@@ -572,8 +572,11 @@ function update(dt) {
       else if (parryPressed) { startParry(mv); }
       else if (pressed('KeyZ')) { startShove(mv); }
       else if (pressed('KeyE')) {
-        const dr = WORLD.toggleDoor(pl.x, pl.y, [pl, ...foes.filter(alive)]); if (dr) SFX.door(dr.open, panOf(dr));
-        pl.mode = 'act'; pl.fps = 0; setAnim('interact');
+        // a door or a gate: he turns to it and pushes it; it moves when his hand is on it
+        const dn = WORLD.doorNear(pl.x, pl.y);
+        if (dn >= 0) { const [mx, my] = WORLD.doorMid(dn); if (Math.hypot(mx - pl.x, my - pl.y) > 4) pl.k = octOf(mx - pl.x, my - pl.y);
+          mDest = null; mPath = []; mTarget = null; pl.mode = 'door'; pl.doorDone = false; pl.fps = 0; setAnim('door'); }
+        else { pl.mode = 'act'; pl.fps = 0; setAnim('interact'); }
       }
       else if (pressed('KeyR')) { pl.mode = 'pray'; pl.fps = 0; setAnim('pray'); }
       else if (pressed('KeyF') && pl.st > 5) { pl.mode = 'cross'; pl.fps = 0; setAnim('cross'); }
@@ -633,6 +636,10 @@ function update(dt) {
       break;
     }
     case 'act': if (done()) pl.mode = 'ground'; break;
+    case 'door':
+      if (!pl.doorDone && frameOf() >= 2) { pl.doorDone = true;                       // his hands on it: now it moves
+        const dr = WORLD.toggleDoor(pl.x, pl.y, [pl, ...foes.filter(alive)]); if (dr) SFX.door(dr.open, panOf(dr)); }
+      if (done()) pl.mode = 'ground'; break;
     case 'pray':
       if (pl.t * ANIMS.pray.fps >= 3) { pl.frame = 3 + Math.floor((pl.t * ANIMS.pray.fps - 3) / 2) % 3; pl.hp = Math.min(HP, pl.hp + PRAY_HEAL * dt); hudFx.seal = Math.max(hudFx.seal, .45 + .25 * Math.sin(performance.now() / 180)); if (hudFx.healSweep <= 0) hudFx.healSweep = 1; }
       if (pressed('KeyR') || mv || pressed('Space')) { pl.mode = 'unpray'; pl.timer = .35; }
@@ -681,7 +688,7 @@ function update(dt) {
     }
     case 'dead': break;
   }
-  if (pl.mode === 'ground' || pl.mode === 'act' || pl.mode === 'dead' || pl.mode === 'atk' || pl.mode === 'roll' || pl.mode === 'shove') pl.frame = null;
+  if (pl.mode === 'ground' || pl.mode === 'act' || pl.mode === 'door' || pl.mode === 'dead' || pl.mode === 'atk' || pl.mode === 'roll' || pl.mode === 'shove') pl.frame = null;
   // standing on something and walking off its edge: he falls
   if (pl.z > 0 && pl.mode !== 'air' && pl.mode !== 'prep' && pl.mode !== 'dead') { const under = WORLD.supportAt(pl.x, pl.y);
     if (under < pl.z - 1) { pl.mode = 'air'; pl.vz = 0; pl.airT = .2; setAnim('jump'); pl.fps = 0; } else pl.z = under; }

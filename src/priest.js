@@ -3,8 +3,8 @@
 // one bandaged, bloodied hand. He is built from ellipsoids on a small skeleton (IK legs, FK arms), posed per frame and
 // handed to the raster to become pixels. Every one of the eight facings is drawn for real (none mirrored), so the
 // bandaged hand and the rosary always stay on his left.
-import { renderSprite, hash, M } from './raster.js?v=40939b5';
-import { WEAPONS } from './weapons.js?v=40939b5';
+import { renderSprite, hash, M } from './raster.js?v=2e7bcbd';
+import { WEAPONS } from './weapons.js?v=2e7bcbd';
 
 const { sin, cos, sqrt, PI, abs, max, min, atan2, hypot, ceil } = Math;
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -387,6 +387,19 @@ export const ANIMS = {
     P_({ pel: [.5, 0, 28], lean: .25, armR: [.9, .1, .6], footR: [2, .3, 2.6, 0] }),
     STAND,
   ][i] },
+  // A door or a gate, opened or shut: standing tall, he takes a short step to it, lifts his right hand to chest height,
+  // lays it flat on the leaf (frame 2: it moves), pushes it through with his arm, the left hanging easy, and drops his
+  // hand back to his side. (One for every door; E does other things with other things, each its own.)
+  door: { n: 8, fps: 10, loop: false, pose: i => [
+    P_({ pel: [.2, 0, 30.1], lean: .12, head: [.1, 0, 0], armR: [.55, .1, .6], armL: [.08, .11, .18], footR: [1.2, .3, 2.6, 0], footL: [-.6, .3, 2.6, 0] }),
+    P_({ pel: [.8, 0, 29.9], lean: .14, head: [.14, 0, 0], armR: [1.15, .06, .5], armL: [.02, .12, .2], footR: [3.2, .3, 2.6, 0], footL: [-1.2, .3, 2.6, .1], drag: -.3 }),
+    P_({ pel: [1.2, 0, 29.8], lean: .16, head: [.14, 0, 0], armR: [1.42, .02, .3], armL: [-.04, .13, .22], footR: [3.8, .3, 2.6, 0], footL: [-1.6, .3, 2.6, .15], drag: -.4 }),
+    P_({ pel: [1.5, 0, 29.7], lean: .18, head: [.12, 0, 0], armR: [1.5, 0, .12], armL: [-.08, .13, .24], footR: [3.8, .3, 2.6, 0], footL: [-2, .3, 2.6, .2], drag: -.3 }),
+    P_({ pel: [1.6, 0, 29.7], lean: .17, head: [.1, 0, 0], armR: [1.52, -.04, .04], armL: [-.06, .13, .22], footR: [3.8, .3, 2.6, 0], footL: [-2, .3, 2.6, .2], drag: .2 }),
+    P_({ pel: [1.2, 0, 29.9], lean: .14, head: [.08, 0, 0], armR: [1.05, .06, .45], armL: [0, .12, .2], footR: [3.2, .3, 2.6, 0], footL: [-1.2, .3, 2.6, .1], drag: .4 }),
+    P_({ pel: [.6, 0, 30.1], lean: .12, head: [.06, 0, 0], armR: [.45, .1, .4], armL: [.04, .11, .18], footR: [1.6, .3, 2.6, 0], footL: [-.6, .3, 2.6, 0], drag: .3 }),
+    P_({ pel: [.1, 0, 30.2], lean: .12, head: [.06, 0, 0], armR: [.06, .11, .18], armL: [.06, .11, .16] }),
+  ][i] },
   cross: { n: 4, fps: 8, loop: false, pose: i => {
     const hold = (tr) => P_({ pel: [0, 0, 28.6], lean: -.04, head: [-.08, -.1, 0], armR: [1.68 + tr, .02, .22 - tr], armL: [1.25, -.15, 1.75], footR: [3.5, .3, 2.6, 0], footL: [-3, .4, 2.6, .25], prop: 'cross', drag: -.5 });
     return [P_({ lean: .05, armR: [1.0, .1, 1.4], armL: [.6, 0, 1.0], prop: 'cross' }), hold(.06), hold(0), hold(.03)][i];
@@ -546,7 +559,7 @@ export function bake(anim, frame, k, wid, gore = 0) {
 }
 
 // ---------------------------------------------------------------- armed
-const CARRY = new Set(['idle', 'walk', 'run', 'crouch', 'cwalk', 'jump']), STOW = new Set(['pray', 'cross', 'interact', 'clean']);
+const CARRY = new Set(['idle', 'walk', 'run', 'crouch', 'cwalk', 'jump']), STOW = new Set(['pray', 'cross', 'interact', 'door', 'clean']);
 const lerpA = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 export const animsFor = wid => wid ? [...Object.keys(ANIMS), 'atk1', 'atk2', 'atk3'] : Object.keys(ANIMS);
 export const animInfo = (anim, wid) => anim.startsWith('atk') ? { n: 6, fps: WEAPONS[wid].fps, loop: false } : ANIMS[anim];

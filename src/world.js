@@ -10,11 +10,11 @@
 // - collision: circles against the solid cells.
 // Screen space here is the map's own (no camera): corner (i, j) of a cell sits at (20(i−j), GY(i+j)) — see src/view.js.
 // Interior walls in front of the room the priest is in are cut down to a stub, the way Diablo shows a room.
-import { CELL, F, B, OUTDOOR } from './cathedral.js?v=40939b5';
-import { PROPS, propCell, propLights, propFlames, renderShapes, footprint, propHeight, statueKind } from './props.js?v=40939b5';
-import { buildExterior } from './exterior.js?v=40939b5';
-import { floraArt } from './flora.js?v=40939b5';
-import { GY, DH, V, K, ZS, STEP_PX, VAULT, toScreen, fadeUp, thinUp } from './view.js?v=40939b5';
+import { CELL, F, B, OUTDOOR } from './cathedral.js?v=2e7bcbd';
+import { PROPS, propCell, propLights, propFlames, renderShapes, footprint, propHeight, statueKind } from './props.js?v=2e7bcbd';
+import { buildExterior } from './exterior.js?v=2e7bcbd';
+import { floraArt } from './flora.js?v=2e7bcbd';
+import { GY, DH, V, K, ZS, STEP_PX, VAULT, toScreen, fadeUp, thinUp } from './view.js?v=2e7bcbd';
 
 const CS = 256;
 const hash = (a, b, c = 0) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1440662683); h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
@@ -717,14 +717,21 @@ function openAt(gx, z, n, grow = 0) {
   if (x >= hw) return false; if (z < zs) return true;
   const c = halfW - R, Rg = R + grow; return z - zs < Math.sqrt(Math.max(0, Rg * Rg - (x - c) ** 2));
 }
-// A pair of oak doors in that opening, swung open by p (0 shut, 1 against the jambs).
+// How a door swings, u running 0..1 over its swing: opening, it gives a little at the latch, swings and settles a touch
+// past open; shutting, it gathers speed, claps to and bounces once off the frame.
+const SWING_OPEN = u => { if (u < .12) return .03 * u / .12; const v = (u - .12) / .88 - 1; return .03 + .97 * (1 + 2.2 * v * v * v + 1.2 * v * v); };
+const SWING_SHUT = u => u < .8 ? (u / .8) ** 2 : 1 - .05 * Math.sin(Math.PI * (u - .8) / .2);
+// A pair of oak doors in that opening, swung open by p (0 shut, 1 against the jambs; a little past it as it settles).
+// Each leaf turns on its hinge: seen face on it narrows as the cosine of its turn, its thickness showing more as it goes,
+// and it darkens as it turns from the light.
 function doorPx(gx, z, n, p) {
   const halfW = n * 10 - 3, zs = Math.max(26, Math.min(WALL_H - 12, 86) - halfW * 1.342), x = gx + .5 - n * 10, ax = Math.abs(x);
-  const reach = halfW * (1 - p) + 2 * p, from = halfW - ax;               // each leaf reaches this far from its jamb
+  const th = Math.max(0, p) * 1.42, sn = Math.sin(th);
+  const reach = Math.max(2, halfW * Math.cos(th) + 2 * sn), from = halfW - ax;   // each leaf reaches this far from its jamb
   if (from > reach) return null;
-  if (p > .04 && from > reach - 1.6) return [104, 70, 46];                // its edge, seen as it turns
+  if (p > .03 && from > reach - (1 + 2.4 * sn)) return from > reach - 1 ? [124, 86, 56] : [96, 64, 42];   // its edge, seen as it turns
   const local = from / Math.max(1, reach) * halfW, plank = Math.floor(local / 5), side = x < 0 ? 0 : 1;
-  const k = (.84 + hash(plank, side, 7) * .16) * (1 - .45 * p);
+  const k = (.84 + hash(plank, side, 7) * .16) * (1 - .45 * sn);
   if (Math.floor(local) % 5 === 0) return [40 * k, 26 * k, 18 * k];       // the joints between planks
   if ((z >= 14 && z < 17) || (z >= zs - 8 && z < zs - 5)) return (Math.floor(local) % 4 === 1) ? [150, 140, 118] : [38, 36, 40];   // iron straps and their nails
   if (p < .5 && local > halfW - 4 && local < halfW - 1 && z > 32 && z < 40 && !(local > halfW - 3 && z > 33 && z < 39)) return [70, 64, 56];   // the ring handles
@@ -844,7 +851,8 @@ export function makeWorld(M, extra = {}) {
   const W = M.W, Hh = M.H, isFloor = (i, j) => i >= 0 && j >= 0 && i < W && j < Hh && M.floor[j * W + i] !== F.VOID;
   const isWall = t => t === B.WALL || t === B.DOOR || t === B.ARCH || t === B.GREAT;
   // ---- doorways: runs of arch cells under one arch; along 1: the wall runs west–east (the opening faces south), 2: north–south
-  const arch = new Array(W * Hh), doors = (M.doors || []).map(d => ({ cells: d.cells, open: false, p: 0 }));
+  // (p: how far open; u: how far along its swing from `from`, the p it set off from)
+  const arch = new Array(W * Hh), doors = (M.doors || []).map(d => ({ cells: d.cells, open: false, p: 0, u: 1, from: 0 }));
   {
     const wallish = (i, j) => { if (i < 0 || j < 0 || i >= W || j >= Hh) return false; const b = M.block[j * W + i]; return b === B.WALL || b === B.ARCH || b === B.DOOR || b === B.GREAT; };
     const isArch = (i, j) => i >= 0 && j >= 0 && i < W && j < Hh && M.block[j * W + i] === B.ARCH;
@@ -858,10 +866,10 @@ export function makeWorld(M, extra = {}) {
     doors.forEach((d, n) => { for (const c of d.cells) if (arch[c]) arch[c].door = n; });
   }
   // Iron gates across an opening in the grounds' wall (M.gates: [i0, i1, j], the cells i0..i1−1 of row j): two leaves hung
-  // on the piers either side, swinging in. They open and shut as the doors do (E): one more door each.
+  // on the piers either side, swinging out. They open and shut as the doors do (E): one more door each.
   const gates = (M.gates || []).map(([i0, i1, j]) => { const n = doors.length, cells = [];
     for (let i = i0; i < i1; i++) cells.push(j * W + i);
-    doors.push({ cells, open: false, p: 0, gate: true }); return { n, i0, i1, j }; });
+    doors.push({ cells, open: false, p: 0, u: 1, from: 0, gate: true }); return { n, i0, i1, j }; });
   const shut = k => { const A = arch[k]; return !!A && A.door >= 0 && !(doors[A.door].open && doors[A.door].p > .55); };
   const blocksWay = k => { const b = M.block[k]; if (!b) return false; if (b === B.ARCH) return shut(k); if (b === B.PROP) return PROPS[M.props[M.pi[k]].type].solid !== false; return true; };
   const extSolid = new Uint8Array(W * Hh);                                             // (the buttresses and the porch outside)
@@ -1531,7 +1539,7 @@ roomLow = new Int16Array(rooms).fill(32767); for (let k = 0; k < W * Hh; k++) if
   const memo = new Array(W * Hh * 2); let memoGen = 0;
   function sprite(t, i, j, k, cutDown, keep = 0, tallH = 0, stubLo = 0, sb = 0, clip = null) {
     const out = !cutDown && !showAll && cur >= 0 && openRoom[cur] === 1 && wExt[k] === 1;
-    const A0 = t === B.ARCH ? arch[k] : null, q0 = A0 && A0.door >= 0 ? Math.round(doors[A0.door].p * 8) : 0, up0 = cornerUp[k] && cornerR[k] >= 0 && room[cornerR[k]] === lastRoom ? 1 : 0;
+    const A0 = t === B.ARCH ? arch[k] : null, q0 = A0 && A0.door >= 0 ? Math.round(doors[A0.door].p * 16) : 0, up0 = cornerUp[k] && cornerR[k] >= 0 && room[cornerR[k]] === lastRoom ? 1 : 0;
     const c0 = clip ? clip[0] + clip[1] * 3 + clip[2] * 9 + clip[3] * 27 : -1, m = memo[k * 2 + (cutDown ? 1 : 0)];
     if (m && m.g === memoGen && m.t === t && m.keep === keep && m.tallH === tallH && m.stubLo === stubLo && m.sb === sb && m.c === c0 && m.q === q0 && m.out === out && m.up === up0) return m.s;
     const res = spriteBuild(t, i, j, k, cutDown, keep, tallH, stubLo, sb, clip, out);
@@ -1540,9 +1548,9 @@ roomLow = new Int16Array(rooms).fill(32767); for (let k = 0; k < W * Hh; k++) if
   function spriteBuild(t, i, j, k, cutDown, keep, tallH, stubLo, sb, clip, out) {
     let key, make;
     if (isWall(t)) {
-      const A = t === B.ARCH ? arch[k] : null, q = A && A.door >= 0 ? Math.round(doors[A.door].p * 8) : 0;
+      const A = t === B.ARCH ? arch[k] : null, q = A && A.door >= 0 ? Math.round(doors[A.door].p * 16) : 0;
       key = (cutDown ? 'c' + cutH[k] : 'w') + t + '.' + slab[k] + '.' + post[k] + '.' + wFace[k] + (cutDown ? 0 : wFeat[k] + '.' + wPart[k] + '.' + wExt[k] + '.' + (wExt[k] && (i + j) % 3 === 0 ? 1 : 0) + '.' + wLo[k]) + ':' + (t === B.GREAT && !cutDown ? i : (i * 7 + j * 3) % 5) + (A ? ':a' + A.n + ',' + A.idx + ',' + A.door + ',' + q : '') + jointKey(k) + (cornerUp[k] && cornerR[k] >= 0 && room[cornerR[k]] === lastRoom && !cutDown ? ':u' + cornerUp[k] : '') + (keep ? ':k' + keep + ',' + tallH : '') + (stubLo ? ':l' + stubLo : '') + (fadeLift[k] ? ':f' + fadeLift[k] : '') + (cutDown ? ':b' + sb : '') + (clip ? ':c' + clip.map(c => Math.round(c * 10)).join('') : '') + (out ? ':out' : '');
-      make = () => wallSprite(t, i, j, k, cutDown, q / 8, keep, tallH, stubLo, sb, clip, out);
+      make = () => wallSprite(t, i, j, k, cutDown, q / 16, keep, tallH, stubLo, sb, clip, out);
     }
     else if (t === B.LOW) { key = 'low' + ((i * 7 + j * 3) % 4) + ':' + slab[k] + '.' + post[k] + '.' + wLo[k] + jointKey(k) + (lowPier(k) ? 'p' : ''); make = () => lowSprite(k, i, j); }
     else if (t === B.COLUMN) { const v = M.vari[k]; key = 'col' + v; make = () => columnSprite(v === 1 ? COLH_LOW : COLH, v === 1, v === 2, v === 4); }
@@ -1874,7 +1882,7 @@ roomLow = new Int16Array(rooms).fill(32767); for (let k = 0; k < W * Hh; k++) if
   // tall to jump
   const GATE_A = 1.35, GATE_H = 44;
   const gateLeaves = G => { const a = doors[G.n].p * GATE_A, x0 = (G.i0 - .26) * CELL, x1 = (G.i1 + .26) * CELL, y = (G.j + .25) * CELL, L = (x1 - x0) / 2;   // (through the middle of the piers it hangs on)
-    return [[x0, y, Math.cos(a), -Math.sin(a), L], [x1, y, -Math.cos(a), -Math.sin(a), L]]; };   // (swinging in, onto the terrace)
+    return [[x0, y, Math.cos(a), Math.sin(a), L], [x1, y, -Math.cos(a), Math.sin(a), L]]; };   // (swinging out, away from the grounds)
   const gateBars = gates.map(() => [0, 1].map(() => { const b = { r: 2.5, h: 1e9 }; bars.push(b); return b; }));
   const setGateBars = () => gates.forEach((G, g) => gateLeaves(G).forEach(([x, y, dx, dy, L], s) => {
     Object.assign(gateBars[g][s], { x0: x, y0: y, ux: dx * L, uy: dy * L, l2: L * L, nx: dx, ny: dy }); }));
@@ -1885,8 +1893,9 @@ roomLow = new Int16Array(rooms).fill(32767); for (let k = 0; k < W * Hh; k++) if
   const G_IRON = 'rgb(40,36,46)', G_LIT = 'rgb(96,90,110)', G_DARK = 'rgb(24,22,28)', G_GILT = 'rgb(206,166,72)';
   function gateSeg(g, hx, hy, dx, dy, L, s0, s1, ox, oy) {
     const fr = (c, x, y, h) => { g.fillStyle = c; g.fillRect(x, y, 1, h); };
+    const h = heightAt(hx, hy);                                                        // (it hangs level from its hinge, over whatever is under it)
     for (let s = s0; s <= s1; s += .7) {
-      const x = hx + dx * s, y = hy + dy * s, [X0, Y0] = toScreen(x, y, 0), X = Math.round(X0 + ox), Y = Math.round(Y0 + oy - heightAt(x, y));
+      const x = hx + dx * s, y = hy + dy * s, [X0, Y0] = toScreen(x, y, 0), X = Math.round(X0 + ox), Y = Math.round(Y0 + oy - h);
       const u = s / L, top = Math.round(GATE_H + 12 * (1 - Math.cos(u * Math.PI / 2)));
       if (s < 2.5 || s > L - 2.5) {                                                    // the stiles: at the hinge, and where they meet
         fr(G_IRON, X, Y - top - 3, top + 3); fr(G_LIT, X, Y - top - 3, 1);
@@ -1956,7 +1965,7 @@ roomLow = new Int16Array(rooms).fill(32767); for (let k = 0; k < W * Hh; k++) if
     const n = doorNear(x, y); if (n < 0) return null;
     const d = doors[n];
     if (d.open) for (const b of bodies) for (const k of d.cells) { const [cx, cy] = cellMid(k); if (Math.abs(b.x - cx) < CELL * .75 && Math.abs(b.y - cy) < CELL * .75) return null; }
-    d.open = !d.open;
+    d.open = !d.open; d.from = d.p; d.u = 0;
     const mid = d.cells.map(cellMid).reduce((a, c) => [a[0] + c[0] / d.cells.length, a[1] + c[1] / d.cells.length], [0, 0]);
     return { open: d.open, x: mid[0], y: mid[1] };
   }
@@ -1978,10 +1987,14 @@ roomLow = new Int16Array(rooms).fill(32767); for (let k = 0; k < W * Hh; k++) if
   }
   function tick(dt) {
     if (gustWind.power > 0) gustWind.power = Math.max(0, gustWind.power - dt * .72);
-    for (const d of doors) { const t = d.open ? 1 : 0; if (d.p !== t) d.p = d.p < t ? Math.min(t, d.p + dt * (d.gate ? 1.1 : 2.4)) : Math.max(t, d.p - dt * (d.gate ? 1.1 : 2.4)); }
+    for (const d of doors) if (d.u < 1) {
+      d.u = Math.min(1, d.u + dt / (d.gate ? (d.open ? 1.3 : 1.05) : (d.open ? .75 : .5)));
+      d.p = d.from + ((d.open ? 1 : 0) - d.from) * (d.open ? SWING_OPEN(d.u) : SWING_SHUT(d.u));
+    }
     if (gates.length) setGateBars();
   }
   const doorOpen = n => doors[n]?.open;
+  const doorMid = n => { const d = doors[n]; return d.cells.map(cellMid).reduce((a, c) => [a[0] + c[0] / d.cells.length, a[1] + c[1] / d.cells.length], [0, 0]); };
   // The great window, smashed (by the demon coming in).
   let broken = false;
   function breakWindow() { broken = true; memoGen++; for (const key of [...sprites.keys()]) if (key.startsWith('w4.') || key.startsWith('c4.')) sprites.delete(key); }
@@ -2000,6 +2013,6 @@ roomLow = new Int16Array(rooms).fill(32767); for (let k = 0; k < W * Hh; k++) if
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-in'; g.drawImage(mask, 0, 0); g.globalCompositeOperation = 'source-over';
     return { canvas: c, map: (x, y) => { const [sx, sy] = toScr(x, y); return [(sx + ox) * sc, (sy - heightAt(x, y) + oy) * sc]; } };
   }
-  return { ledgeAt, supportAt, outside: () => cur >= 0 && openRoom[cur] === 1, hidden: () => hiddenNow, focus, shownAt, warmFloor, breakWindow, gust, diorama, drawFloor, debris, blood, clearBlood, blocks, lightUp, collide, addBar, solidAt, freeNear, prefetch, floorAt, doorNear, toggleDoor, doorOpen, tick, heightAt, rooms: () => rooms,
+  return { ledgeAt, supportAt, outside: () => cur >= 0 && openRoom[cur] === 1, hidden: () => hiddenNow, focus, shownAt, warmFloor, breakWindow, gust, diorama, drawFloor, debris, blood, clearBlood, blocks, lightUp, collide, addBar, solidAt, freeNear, prefetch, floorAt, doorNear, toggleDoor, doorOpen, doorMid, tick, heightAt, rooms: () => rooms,
     _debug: { sprite: (i, j, cut) => sprite(M.block[j * W + i], i, j, j * W + i, cut), feat: (i, j) => wFeat[j * W + i], face: (i, j) => wFace[j * W + i] } };
 }
