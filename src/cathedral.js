@@ -6,7 +6,7 @@
 // to the street.
 // One cell is about a metre. x runs west → east, y north → south. Floors stand at levels (one step = STEP_PX on
 // screen): the street at 0, the church and terrace at 2, the dais at 5, the library and organ loft upstairs at 8.
-import { footprint } from './props.js?v=de6aade';
+import { footprint } from './props.js?v=40939b5';
 
 export const CELL = 20 * Math.SQRT2;            // world units per cell
 export const NAME = 'Catedral de Nuestra Señora de las Ánimas';
@@ -59,8 +59,7 @@ export function build() {
   // outside the doors: the terrace, its gardens, two steps down to the street
   fill(34, 75, 56, 76, F.PLAZA); fill(18, 76, 73, 89, F.PLAZA);
   fill(19, 79, 30, 88, F.GRASS); fill(61, 79, 72, 88, F.GRASS);
-  fill(38, 89, 53, 90, F.PLAZA, 1);
-  fill(30, 90, 61, 97, F.DIRT, 0);
+  fill(42, 89, 48, 90, F.PLAZA, 1);                  // the gate's step, between the piers that end the wall either side; beyond it, nothing
   // the runner, from the altar down the nave (it stops at the great arch: none in the narthex or outside)
   rect(44, 12, 46, 67, k => { if (floor[k] || true) { floor[k] = F.CARPET; block[k] = 0; if (!level[k]) level[k] = 2; } });
   lvl(44, 12, 46, 16, 5); lvl(44, 16, 46, 17, 4); lvl(44, 17, 46, 18, 3); lvl(44, 18, 46, 67, 2);
@@ -94,6 +93,7 @@ export function build() {
     if (any) edge[k] = indoor ? B.WALL : B.LOW;
   }
   for (let k = 0; k < W * H; k++) if (edge[k]) block[k] = edge[k];
+  rect(40, 90, 50, 91, k => { block[k] = 0; });       // (no wall behind the gate: it opens onto the world outside)
   // Doorways: n cells of wall opened under one pointed arch, with a pair of wooden doors in it or none.
   const doors = [];
   const doorway = (x, y, along, n, door) => {
@@ -215,8 +215,6 @@ export function build() {
   for (const [x, y] of [[24, 83], [66, 83]]) prop('cypress', x, y);
   for (const [x, y] of [[22, 83], [26, 83], [64, 83], [68, 83]]) prop('pedestal', x, y);
   for (let x = 18; x < 38; x++) prop('railing', x, 88); for (let x = 53; x < 73; x++) prop('railing', x, 88);
-  for (let x = 30; x < 61; x++) prop('railing', x, 96);                // the gate to the city, shut for now
-  for (const x of [32, 58]) prop('lamppost', x, 92);
 
   // ---------------------------------------------------------------- the grounds
   // The ring walk: a lamp either side of it every eight cells, a broad tree between each pair on its outer side.
@@ -272,7 +270,6 @@ export function build() {
   framed('Capilla de Santa Lucía', 57, 36, 73, 49, .45); framed('Almacén', 57, 50, 73, 67, .45);
   zone('Patio de la fuente', 74, 30, 98, 67, { at: [86, 48], w: .3 });
   zone('Atrio', 18, 75, 73, 90, { at: [45, 79], w: .3 });
-  framed('Calle de los Penitentes', 30, 90, 61, 97, .4);
   zone('Jardines de la catedral', -8, -8, 108, 90);                    // everything else out under the sky
 
   // ---------------------------------------------------------------- the faithful at the midnight vigil
@@ -304,7 +301,8 @@ export function build() {
   for (let y = 39; y <= 60; y += 3) for (let x = 11; x <= 27; x += 4) prop('tomb', x, y);
   // ---------------------------------------------------------------- the grounds laid out
   // (x, y in cells as the church is laid out; only open ground is touched, the church stays as it is)
-  { const isGrass = (x, y) => inside(x, y) && floor[at(x, y)] === F.GRASS && !block[at(x, y)];
+  { const gateRoom = (x, y) => (y === 89 && x >= 42 && x <= 47) || ((x === 41 || x === 48) && y >= 86 && y <= 88);   // (the gate, and where its leaves swing)
+    const isGrass = (x, y) => inside(x, y) && floor[at(x, y)] === F.GRASS && !block[at(x, y)] && !gateRoom(x, y);
     const P = (k, x, y, rot = 0) => { if (isGrass(x, y)) prop(k, x, y, rot); };                     // on bare grass only
     const Q = (k, x, y, rot = 0) => prop(k, x, y, rot);                                               // anywhere free (on a walk too)
     const walk = (x0, y0, x1, y1) => rect(x0, y0, x1, y1, k => { if (floor[k] === F.GRASS && !block[k]) floor[k] = F.GRAVEL; });
@@ -325,7 +323,7 @@ export function build() {
     for (const [x, y] of [[78, 48], [83, 48], [78, 53], [83, 53]]) Q('pedestal', x, y);                  // round the east fountain
     for (const [x, y] of [[77, 68], [83, 68], [77, 74], [83, 74], [80, 71]]) Q('pedestal', x, y);          // the square of the saints
     Q('pedestal', 45, 2); Q('stonebench', 41, 3, 0); Q('stonebench', 48, 3, 0);                           // behind the apse
-    for (const y of [78, 88]) { Q('pedestal', 41, y); Q('pedestal', 48, y); }                             // the great doors' walk
+    Q('pedestal', 41, 78); Q('pedestal', 48, 78);                                                         // the great doors' walk
     for (const [x, y] of [[10, 2], [86, 2], [10, 78], [86, 78]]) Q('pedestal', x, y);                     // the inner corners of the ring
     for (const y of [8, 16, 24, 32]) Q('pedestal', 81, y);                                               // down the east lawn
     for (const y of [40, 46, 54, 60]) Q('stonecross', 31, y);                                            // the graveyard's crosses
@@ -406,7 +404,10 @@ export function build() {
       54: 3, 55: 8, 56: 1, 58: 12, 60: 3, 61: 8, 62: 1, 64: 14, 66: 0 };
     for (const y in west) wallArt.push([33 + OX, +y + OY, west[y]]);
     for (const [x, f] of [[34, 0], [35, 4], [36, 8], [53, 8], [54, 4], [55, 0]]) wallArt.push([x + OX, 5 + OY, f]); }
-  return { grass, congregation, windowAt, demonAt, name: NAME, W, H, OX, OY, floor, block, vari, pi, props, skipped, zones, doors, level, wallArt,
+  // the iron gate out of the grounds, hung between the piers either side of the opening
+  // (cells x0..x1−1 of the row y; src/world.js)
+  const gates = [[42 + OX, 48 + OX, 89 + OY]];
+  return { grass, congregation, windowAt, demonAt, name: NAME, W, H, OX, OY, floor, block, vari, pi, props, skipped, zones, doors, level, wallArt, gates,
     start: [(44.5 + OX + .5) * CELL, (8 + OY + .6) * CELL], startK: 2,      // behind the altar, facing the people
     crossing: [45 + OX, 44 + OY] };
 }

@@ -10,11 +10,11 @@
 // - collision: circles against the solid cells.
 // Screen space here is the map's own (no camera): corner (i, j) of a cell sits at (20(i−j), GY(i+j)) — see src/view.js.
 // Interior walls in front of the room the priest is in are cut down to a stub, the way Diablo shows a room.
-import { CELL, F, B, OUTDOOR } from './cathedral.js?v=de6aade';
-import { PROPS, propCell, propLights, propFlames, renderShapes, footprint, propHeight, statueKind } from './props.js?v=de6aade';
-import { buildExterior } from './exterior.js?v=de6aade';
-import { floraArt } from './flora.js?v=de6aade';
-import { GY, DH, V, K, ZS, STEP_PX, VAULT, toScreen, fadeUp, thinUp } from './view.js?v=de6aade';
+import { CELL, F, B, OUTDOOR } from './cathedral.js?v=40939b5';
+import { PROPS, propCell, propLights, propFlames, renderShapes, footprint, propHeight, statueKind } from './props.js?v=40939b5';
+import { buildExterior } from './exterior.js?v=40939b5';
+import { floraArt } from './flora.js?v=40939b5';
+import { GY, DH, V, K, ZS, STEP_PX, VAULT, toScreen, fadeUp, thinUp } from './view.js?v=40939b5';
 
 const CS = 256;
 const hash = (a, b, c = 0) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1440662683); h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
@@ -857,6 +857,11 @@ export function makeWorld(M, extra = {}) {
     }
     doors.forEach((d, n) => { for (const c of d.cells) if (arch[c]) arch[c].door = n; });
   }
+  // Iron gates across an opening in the grounds' wall (M.gates: [i0, i1, j], the cells i0..i1−1 of row j): two leaves hung
+  // on the piers either side, swinging in. They open and shut as the doors do (E): one more door each.
+  const gates = (M.gates || []).map(([i0, i1, j]) => { const n = doors.length, cells = [];
+    for (let i = i0; i < i1; i++) cells.push(j * W + i);
+    doors.push({ cells, open: false, p: 0, gate: true }); return { n, i0, i1, j }; });
   const shut = k => { const A = arch[k]; return !!A && A.door >= 0 && !(doors[A.door].open && doors[A.door].p > .55); };
   const blocksWay = k => { const b = M.block[k]; if (!b) return false; if (b === B.ARCH) return shut(k); if (b === B.PROP) return PROPS[M.props[M.pi[k]].type].solid !== false; return true; };
   const extSolid = new Uint8Array(W * Hh);                                             // (the buttresses and the porch outside)
@@ -887,9 +892,12 @@ export function makeWorld(M, extra = {}) {
   M._slab = slab; const pFrom = new Int32Array(W * Hh).fill(-1);
   const walky = (i, j) => i >= 0 && j >= 0 && i < W && j < Hh && M.floor[j * W + i] !== F.VOID && M.block[j * W + i] !== B.ARCH;
   const wallish0 = b => b === B.WALL || b === B.DOOR || b === B.ARCH || b === B.GREAT || b === B.LOW;
+  // a gate's way through (src/cathedral.js gates): the walls either side end at it in a pier, no band turning along it
+  const gateCell = new Uint8Array(W * Hh); for (const G of gates) for (let i = G.i0; i < G.i1; i++) gateCell[G.j * W + i] = 1;
+  const byGate = k => !!(gateCell[k - 1] || gateCell[k + 1]);
   for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) {
     const k = j * W + i; if (!wallish0(M.block[k])) continue;
-    const fS = walky(i, j + 1), fN = walky(i, j - 1), fE = walky(i + 1, j), fWw = walky(i - 1, j);
+    const fS = walky(i, j + 1), fN = walky(i, j - 1), fE = walky(i + 1, j) && !gateCell[k + 1], fWw = walky(i - 1, j) && !gateCell[k - 1];
     let b = 0;
     if (M.block[k] === B.ARCH) { b = arch[k].along === 1 ? 1 : 4; }
     else { if (fS) b |= 1; else if (fN) b |= 2; if (fE) b |= 4; else if (fWw) b |= 8; }
@@ -1021,6 +1029,8 @@ export function makeWorld(M, extra = {}) {
       const vx = b & 4 ? [1 - T_, 1] : [0, T_], hy = b & 1 ? [1 - T_, 1] : [0, T_];
       for (const r of out) { if (r.t === 'h') { if (!wl(ci - 1, cj)) r[0] = Math.max(r[0], vx[0]); if (!wl(ci + 1, cj)) r[2] = Math.min(r[2], vx[1]); }
         else if (r.t === 'v') { if (!wl(ci, cj - 1)) r[1] = Math.max(r[1], hy[0]); if (!wl(ci, cj + 1)) r[3] = Math.min(r[3], hy[1]); } } }
+    if (gateCell[k + 1]) for (const r of out) if (r.t === 'h') r[2] = Math.min(r[2], .5);   // (ending in its pier beside a gate)
+    if (gateCell[k - 1]) for (const r of out) if (r.t === 'h') r[0] = Math.max(r[0], .5);
     if (p === 1) out.push([1 - T_, 1 - T_, 1, 1]); if (p === 2) out.push([0, 1 - T_, T_, 1]); if (p === 3) out.push([1 - T_, 0, 1, T_]); if (p === 4) out.push([0, 0, T_, T_]);
     if (joint[k]) out.push(...joint[k]);
     return out;
@@ -1491,7 +1501,10 @@ roomLow = new Int16Array(rooms).fill(32767); for (let k = 0; k < W * Hh; k++) if
   // A low wall round open ground: coursed stone under a pale coping.
   // The wall round the grounds: a stone plinth under a coping, iron railings on it, a stone pier every eight cells and at
   // every corner, capped and with a ball on top.
-  const lowPier = k => { const i = k % W, j = (k / W) | 0, b = slab[k]; return (b & 3) && (b & 12) || post[k] || (i + j) % 8 === 0; };
+  // (the one every eight cells not within two of a corner's or an end's: never two piers crowded together)
+  const endPier = k => k >= 0 && k < W * Hh && M.block[k] === B.LOW && ((slab[k] & 3) && (slab[k] & 12) || post[k] || byGate(k));
+  const lowPier = k => { const i = k % W, j = (k / W) | 0;
+    return endPier(k) || ((i + j) % 8 === 0 && ![k - 1, k + 1, k - W, k + W, k - 2, k + 2, k - 2 * W, k + 2 * W].some(endPier)); };
   function lowSprite(k, i, j) {
     const h0 = 12, pier = lowPier(k), h = pier ? 46 : 32, lo = wLo[k], rs = slabRects(k), shapes = rs.map(([x0, y0, x1, y1]) => [x0, y0, lo, x1, y1, h0 - 3, 'wall']);
     for (const [x0, y0, x1, y1] of rs) shapes.push([x0 - .05, y0 - .05, h0 - 3, x1 + .05, y1 + .05, h0, 'cap']);
@@ -1500,7 +1513,7 @@ roomLow = new Int16Array(rooms).fill(32767); for (let k = 0; k < W * Hh; k++) if
       shapes.push(along ? [x0, my - .03, 26, x1, my + .03, 28, 'iron'] : [mx - .03, y0, 26, mx + .03, y1, 28, 'iron']);
       shapes.push(along ? [x0, my - .03, 15, x1, my + .03, 16.5, 'iron'] : [mx - .03, y0, 15, mx + .03, y1, 16.5, 'iron']); }
     if (pier) { const [x0, y0, x1, y1] = rs[0] || [.35, .35, .65, .65], cx = rs.length > 1 ? (rs[0][0] + rs[0][2]) / 2 : (x0 + x1) / 2, cy = rs.length > 1 ? (rs[1] ? (rs[1][1] + rs[1][3]) / 2 : (y0 + y1) / 2) : (y0 + y1) / 2;
-      const px = Math.max(.25, Math.min(.75, cx)), py = Math.max(.25, Math.min(.75, cy));
+      const px = byGate(k) ? .5 : Math.max(.25, Math.min(.75, cx)), py = Math.max(.25, Math.min(.75, cy));   // (a gate's pier: in the middle of its cell, where the gate hangs)
       shapes.push([px - .24, py - .24, lo, px + .24, py + .24, 36, 'wall'], [px - .29, py - .29, 36, px + .29, py + .29, 39, 'cap'], ['C', px, py, .13, 39, 46, 'cap', .03]); }
     const c = renderShapes(shapes, h, { lo, open: true, outline: false, color: hit => {
       const [sh, f, u, v, z] = hit;
@@ -1735,6 +1748,7 @@ roomLow = new Int16Array(rooms).fill(32767); for (let k = 0; k < W * Hh; k++) if
           holeG.globalCompositeOperation = 'destination-out'; holeG.drawImage(maskC, 0, 0); holeG.globalCompositeOperation = 'source-over';
           g.drawImage(holeC, 0, 0); } }); }
     }
+    if (!diorama) for (const G of gates) if (shownAt((G.i0 + G.i1) / 2 * CELL, (G.j + .5) * CELL)) gateDraws(G, ox, oy, vw, out);
     if (diorama) showAll = false;
     return out;
   }
@@ -1856,6 +1870,43 @@ roomLow = new Int16Array(rooms).fill(32767); for (let k = 0; k < W * Hh; k++) if
   function addBar(x0, y0, x1, y1, r, h = 6) { const ux = x1 - x0, uy = y1 - y0, l = Math.hypot(ux, uy) || 1;
     bars.push({ x0, y0, ux, uy, l2: l * l, nx: ux / l, ny: uy / l, r, h }); }
   const solidAt = (x, y) => solid(Math.floor(x / CELL), Math.floor(y / CELL)) || bars.some(b => barDist(b, x, y)[0] < b.r);
+  // the gates' leaves: each a bar from its hinge (on the pier's face) to its end, swung out by the gate's opening; too
+  // tall to jump
+  const GATE_A = 1.35, GATE_H = 44;
+  const gateLeaves = G => { const a = doors[G.n].p * GATE_A, x0 = (G.i0 - .26) * CELL, x1 = (G.i1 + .26) * CELL, y = (G.j + .25) * CELL, L = (x1 - x0) / 2;   // (through the middle of the piers it hangs on)
+    return [[x0, y, Math.cos(a), -Math.sin(a), L], [x1, y, -Math.cos(a), -Math.sin(a), L]]; };   // (swinging in, onto the terrace)
+  const gateBars = gates.map(() => [0, 1].map(() => { const b = { r: 2.5, h: 1e9 }; bars.push(b); return b; }));
+  const setGateBars = () => gates.forEach((G, g) => gateLeaves(G).forEach(([x, y, dx, dy, L], s) => {
+    Object.assign(gateBars[g][s], { x0: x, y0: y, ux: dx * L, uy: dy * L, l2: L * L, nx: dx, ny: dy }); }));
+  setGateBars();
+  // Drawn in short lengths, each sorted by its own depth (a leaf swung open runs from near to far): a frame of three
+  // rails, its top rising to a crest where the leaves meet, a bar every few units ending in a gilt spear point, and a
+  // gilt finial on the stile where they meet.
+  const G_IRON = 'rgb(40,36,46)', G_LIT = 'rgb(96,90,110)', G_DARK = 'rgb(24,22,28)', G_GILT = 'rgb(206,166,72)';
+  function gateSeg(g, hx, hy, dx, dy, L, s0, s1, ox, oy) {
+    const fr = (c, x, y, h) => { g.fillStyle = c; g.fillRect(x, y, 1, h); };
+    for (let s = s0; s <= s1; s += .7) {
+      const x = hx + dx * s, y = hy + dy * s, [X0, Y0] = toScreen(x, y, 0), X = Math.round(X0 + ox), Y = Math.round(Y0 + oy - heightAt(x, y));
+      const u = s / L, top = Math.round(GATE_H + 12 * (1 - Math.cos(u * Math.PI / 2)));
+      if (s < 2.5 || s > L - 2.5) {                                                    // the stiles: at the hinge, and where they meet
+        fr(G_IRON, X, Y - top - 3, top + 3); fr(G_LIT, X, Y - top - 3, 1);
+        if (s > L - 2.5) { fr(G_GILT, X, Y - top - 8, 5); }
+        continue; }
+      if (Math.floor(s / 5) !== Math.floor((s - .7) / 5)) {                            // a bar, its spear point gilt
+        fr(G_IRON, X, Y - top - 5, top + 3); fr(G_GILT, X, Y - top - 7, 2);
+        if (Math.floor(s / 5) % 2 === 0) { fr(G_LIT, X, Y - 14, 1); fr(G_LIT, X, Y - 30, 1); }   // (a collar on every other bar)
+      }
+      fr(G_DARK, X, Y - 3, 2); fr(G_IRON, X, Y - 21, 2); fr(G_LIT, X, Y - 22, 1);         // the rails: foot, middle, top
+      fr(G_IRON, X, Y - top, 2); fr(G_LIT, X, Y - top - 1, 1);
+    }
+  }
+  function gateDraws(G, ox, oy, vw, out) {
+    for (const [hx, hy, dx, dy, L] of gateLeaves(G)) for (let s0 = 0; s0 < L; s0 += 12) {
+      const s1 = Math.min(L, s0 + 12), mx = hx + dx * (s0 + s1) / 2, my = hy + dy * (s0 + s1) / 2, sx = toScreen(mx, my, 0)[0] + ox;
+      if (sx < -30 || sx > vw + 30) continue;
+      out.push({ d: mx + my, draw: g => gateSeg(g, hx, hy, dx, dy, L, s0, s1, ox, oy) });
+    }
+  }
   // ---- ledges: the low solid things one can climb onto (crates, barrels, chests, benches, tables, tombs, hedges, a
   // fountain's rim…), their tops in the priest's height units; walls, cupboards, trees and lamps are too tall.
   const ledge = new Float32Array(W * Hh);
@@ -1927,7 +1978,8 @@ roomLow = new Int16Array(rooms).fill(32767); for (let k = 0; k < W * Hh; k++) if
   }
   function tick(dt) {
     if (gustWind.power > 0) gustWind.power = Math.max(0, gustWind.power - dt * .72);
-    for (const d of doors) { const t = d.open ? 1 : 0; if (d.p !== t) d.p = d.p < t ? Math.min(t, d.p + dt * 2.4) : Math.max(t, d.p - dt * 2.4); }
+    for (const d of doors) { const t = d.open ? 1 : 0; if (d.p !== t) d.p = d.p < t ? Math.min(t, d.p + dt * (d.gate ? 1.1 : 2.4)) : Math.max(t, d.p - dt * (d.gate ? 1.1 : 2.4)); }
+    if (gates.length) setGateBars();
   }
   const doorOpen = n => doors[n]?.open;
   // The great window, smashed (by the demon coming in).
