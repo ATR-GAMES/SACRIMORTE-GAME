@@ -3,13 +3,81 @@
 // A timeline of shots and events. main.js hands in what it needs (env) and asks, each frame: how wide the shot is and
 // where it looks, what to draw in the world (the faithful, the demon, the priest's own poses, flying glass), what lights
 // there are, and what goes over the screen (black bars, titles, words). Esc, Enter or Space skips it.
-import { toScreen } from './view.js?v=b6f8145';
-import { CELL } from './cathedral.js?v=b6f8145';
-import { FAITHFUL, FAITHFUL_ANIMS, DEMON } from './enemies.js?v=b6f8145';
-import { crossPiece } from './world.js?v=b6f8145';
+import { toScreen } from './view.js?v=1ae33f8';
+import { CELL, F } from './cathedral.js?v=1ae33f8';
+import { FAITHFUL, FAITHFUL_ANIMS, DEMON } from './enemies.js?v=1ae33f8';
+import { crossPiece } from './world.js?v=1ae33f8';
 
 const GLASS = [[118, 56, 168], [156, 70, 172], [196, 64, 86], [220, 164, 72], [66, 82, 176], [180, 40, 60], [230, 220, 240]];
-const STONE = [[92, 86, 80], [70, 66, 62], [116, 108, 98], [52, 48, 46], [138, 128, 114], [40, 36, 36]];
+// ---- rubble: chunks of pixel art, each a broken piece of what it came from (a floor slab, black or white marble, a
+// block of the vault, a slate off the roof, plaster, a splintered beam), with a lit top, sides in shade, a dark
+// outline. Made once per kind, size, piece and turn, and kept.
+const KINDS = {
+  slab: { cols: [[110, 100, 116], [96, 88, 104], [122, 112, 126]], th: .22, n: 4 },               // the sanctuary's floor
+  stone: { cols: [[116, 106, 120], [98, 90, 104], [132, 122, 134], [84, 76, 90]], th: .34, n: 5 },  // blocks of wall and vault
+  marbleW: { cols: [[186, 176, 188], [170, 162, 174]], th: .22, n: 4, vein: [134, 126, 140] },
+  marbleB: { cols: [[46, 40, 56], [58, 50, 68]], th: .22, n: 4, vein: [96, 88, 106] },
+  slate: { cols: [[70, 60, 94], [60, 52, 84], [82, 70, 106]], th: .1, plate: 1 },                 // off the roof: thin plates
+  plaster: { cols: [[156, 144, 146], [138, 128, 132]], th: .26, n: 5 },
+  beam: { cols: [[108, 70, 44], [90, 58, 36]], th: .45, beam: 1 },                                 // splintered timber
+};
+const CHUNKS = new Map();
+const seeded = n => () => { n = (n * 1664525 + 1013904223) >>> 0; return n / 4294967296; };
+function chunkSprite(kind, s, seed, rot) {
+  const key = kind + s + '.' + seed + '.' + rot; let S = CHUNKS.get(key); if (S) return S;
+  const K = KINDS[kind], R = seeded(seed * 7919 + s * 31 + 1), base = K.cols[seed % K.cols.length];
+  // the outline of its top, seen from above, then squashed for the view
+  let P = [];
+  const turn = rot * Math.PI / 2 + R() * .5, ca = Math.cos(turn), sa = Math.sin(turn);
+  if (K.beam) { const L = s * 1.15, w = Math.max(1.2, s * .3);
+    P = [[-L, -w], [L * .7, -w], [L * .95, -w * .2], [L * .78, w * .3], [L, w], [-L * .85, w], [-L * 1.05, w * .1], [-L * .8, -w * .4]]; }
+  else if (K.plate) { const w = s * .62, h = s * .42, b = R();                             // a slate: square-cut, one corner broken off
+    P = [[-w, -h], [w * (.2 + b * .5), -h], [w, -h * (.1 + b * .6)], [w, h], [-w, h]]; }
+  else { const n = K.n + (R() * 2 | 0);                                                     // broken stone: few corners, sharp
+    for (let i = 0; i < n; i++) { const a = (i + (R() - .5) * .7) / n * Math.PI * 2, r = s * .5 * (.55 + R() * .55); P.push([Math.cos(a) * r, Math.sin(a) * r]); } }
+  P = P.map(([x, y]) => [x * ca - y * sa, (x * sa + y * ca) * .62]);
+  // a slate or a beam turning edge-on in the air: thinner, and taller on its edge
+  const edge = (kind === 'slate' || kind === 'beam') && (rot & 1) === 1; if (edge) P = P.map(([x, y]) => [x, y * .35]);
+  const hz = Math.max(1, Math.round(s * K.th * (edge ? 2.2 : 1)));
+  const inP = (x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+  const ext = Math.ceil(Math.max(...P.map(p => Math.abs(p[0])))) + 2, eyt = Math.ceil(Math.max(...P.map(p => Math.abs(p[1])))) + 2;
+  const W = ext * 2, H = eyt * 2 + hz, cx = ext, cy = eyt;                                  // (cx, cy: the middle of its top)
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), im = g.createImageData(W, H), D = im.data, fill = new Uint8Array(W * H);
+  const put = (x, y, col) => { const o = (y * W + x) * 4; D[o] = col[0]; D[o + 1] = col[1]; D[o + 2] = col[2]; D[o + 3] = 255; fill[y * W + x] = 1; };
+  const fa = Math.cos(seed * 1.7 + 1), fb = Math.sin(seed * 1.7 + 1) * 1.6;
+  const tone = (v, x, y) => { const q = Math.round((v + ((x + y * 2) & 3) * .025) * 10) / 10; return base.map(b => Math.max(0, Math.min(255, b * q))); };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const px = x + .5 - cx, py = y + .5 - cy;
+    if (inP(px, py)) {                                                                       // the top: lit from the upper left
+      let v = 1.02 - .16 * px / s - .3 * py / s + (((x * 7 + y * 13 + seed) % 5) - 2) * .018;
+      if (!K.plate && !K.beam && px * fa + py * fb > 0) v -= .13;                              // the top broken into two facets
+      if (!inP(px - 1, py - 1)) v += .2; else if (!inP(px + 1, py + 1)) v -= .1;
+      let col = tone(v, x, y);
+      if (K.vein && Math.abs(Math.sin(px * .7 + py * 1.3 + seed)) < .1) col = K.vein;
+      if (K.plate && !edge && Math.abs(px + s * .2) < .6 && Math.abs(py + .4) < .6) col = [24, 18, 32];   // the nail hole
+      if (kind === 'beam' && !edge && (y + Math.round(px * .1)) % 2 === 0) col = col.map(v2 => v2 * .86);   // the grain
+      put(x, y, col); continue; }
+    for (let k = 1; k <= hz; k++) if (inP(px, py - k)) { put(x, y, tone(.66 - .14 * px / s - .1 * k / hz, x, y)); break; }   // its sides, in shade
+  }
+  if (s >= 7 && kind !== 'slate' && kind !== 'beam') {                                     // a crack across the top of the bigger ones
+    let x = cx - s * .2 + R() * 2, y = cy - 1;
+    for (let i = 0; i < s * .55; i++) { const xi = Math.round(x), yi = Math.round(y);
+      if (xi >= 0 && yi >= 0 && xi < W && yi < H && fill[yi * W + xi]) { const o = (yi * W + xi) * 4; D[o] *= .55; D[o + 1] *= .55; D[o + 2] *= .55; }
+      x += .8; y += (R() - .45) * .9; } }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (fill[y * W + x]) continue;      // the dark outline
+    if ((x > 0 && fill[y * W + x - 1]) || (x < W - 1 && fill[y * W + x + 1]) || (y > 0 && fill[(y - 1) * W + x]) || (y < H - 1 && fill[(y + 1) * W + x])) {
+      const o = (y * W + x) * 4; D[o] = 18; D[o + 1] = 14; D[o + 2] = 22; D[o + 3] = 235; } }
+  g.putImageData(im, 0, 0);
+  // (and as runs of pixels, for the floor's rubble layer, which takes only rectangles)
+  const runs = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W;) { const o = (y * W + x) * 4; if (!D[o + 3]) { x++; continue; }
+    let n = 1; while (x + n < W && D[o + n * 4 + 3] && D[o + n * 4] === D[o] && D[o + n * 4 + 1] === D[o + 1] && D[o + n * 4 + 2] === D[o + 2]) n++;
+    runs.push([x - cx, y - cy - hz, n, 'rgba(' + D[o] + ',' + D[o + 1] + ',' + D[o + 2] + ',' + (D[o + 3] / 255).toFixed(2) + ')']); x += n; }
+  S = { c, runs, ox: cx, oy: cy + hz, d: ext };
+  CHUNKS.set(key, S); return S;
+}
+// Few big pieces, more small ones, many grains.
+const SIZES = () => { const r = Math.random(); return r < .06 ? 13 : r < .18 ? 10 : r < .36 ? 7 : r < .62 ? 5 : 3; };
 const ease = t => t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t);
 
 // The script. Times in seconds. Lines: [from, to, who, words].
@@ -58,31 +126,29 @@ export function createIntro(env) {
         vx: Math.sin(a) * sp, vy: Math.cos(a) * sp, vz: 40 + Math.random() * 160, col: GLASS[Math.random() * GLASS.length | 0], s: Math.random() < .35 ? 6 : 4, spin: Math.random() * 6 });
     }
   }
-  function drawRock(g, cx, cy, col, s, shape, shadow) {
-    const w = s >= 9 ? 9 : s >= 7 ? 7 : s >= 5 ? 5 : 4;
-    const h = s >= 9 ? 6 : s >= 7 ? 5 : s >= 5 ? 4 : 3;
-    const x = cx - (w >> 1), y = cy - (h >> 1), k = shape & 3;
-    const dk = `rgb(${Math.max(0, col[0] - 24)},${Math.max(0, col[1] - 22)},${Math.max(0, col[2] - 20)})`;
-    const lt = `rgb(${Math.min(255, col[0] + 38)},${Math.min(255, col[1] + 35)},${Math.min(255, col[2] + 32)})`;
-    if (shadow) { g.fillStyle = 'rgba(10,8,10,.65)'; g.fillRect(x + 1, y + 2, w, h - 1); }
-    g.fillStyle = 'rgba(14,12,14,.92)';
-    if (k === 0) { g.fillRect(x + 1, y, w - 1, h); g.fillRect(x, y + 1, w, h - 1); }
-    else if (k === 1) { g.fillRect(x, y, w - 1, h); g.fillRect(x + 1, y + 1, w - 1, h - 1); }
-    else if (k === 2) { g.fillRect(x + 1, y, w - 2, h); g.fillRect(x, y + 1, w, h - 2); }
-    else { g.fillRect(x, y + 1, w, h - 1); g.fillRect(x + 1, y, w - 2, h); }
-    g.fillStyle = `rgb(${col})`;
-    g.fillRect(x + 1, y + 1, Math.max(2, w - 2), Math.max(1, h - 2));
-    g.fillStyle = dk;
-    g.fillRect(x + (w >> 1), y + Math.max(1, h - 2), Math.max(1, w - (w >> 1) - (k === 1 ? 1 : 0)), 1);
-    g.fillStyle = lt;
-    g.fillRect(x + 1, y + 1, Math.max(1, (w >> 1)), 1);
-    if (s >= 6) { g.fillStyle = dk; g.fillRect(x + (w >> 1), y + 1, 1, 1); }
+  // A chunk with its foot at (cx, cy) on screen; lying, it casts a little shade on the floor, and the bigger ones
+  // scatter a few grains of grit about them.
+  function drawChunk(g, cx, cy, kind, s, seed, rot, lying) {
+    const S = chunkSprite(kind, s, seed & 7, rot & 3);
+    if (lying) {
+      g.fillStyle = 'rgba(8,6,10,.45)'; g.fillRect(cx - S.d + 3, cy - 1, S.d * 2 - 3, Math.max(2, s >> 2));
+      if (s >= 7) { const base = KINDS[kind].cols[0];
+        for (let i = 0; i < s >> 1; i++) { const a = (seed * 3 + i) * 2.4, r = s * .55 + (i * 5 % 7);
+          g.fillStyle = 'rgb(' + base.map(v => v * (.6 + (i % 3) * .15) | 0).join() + ')'; g.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r * .55), 1, 1); } }
+    }
+    if (g.drawImage) g.drawImage(S.c, Math.round(cx - S.ox), Math.round(cy - S.oy));
+    else for (const [x, y, n, col] of S.runs) { g.fillStyle = col; g.fillRect(cx + x, cy + y, n, 1); }
   }
-  function paintRubble(x, y, col, s, shape = 0) {
+  function paintRubble(x, y, kind, s, seed = 0, rot = 0) {
     if (WORLD.solidAt?.(x, y)) return;
     const [sx, sy] = toScreen(x, y, 0), rx = Math.round(sx), ry = Math.round(sy - WORLD.heightAt(x, y));
-    drawRock(WORLD.debris || WORLD.blood, rx, ry, col, s, shape, true);
+    drawChunk(WORLD.debris || WORLD.blood, rx, ry, kind, s, seed, rot, true);
   }
+  // What the floor breaks into where he strikes it; what the roof comes down as.
+  const floorKind = (() => { const f = MAP.floor[Math.floor(dy0 / C) * MAP.W + Math.floor(dx0 / C)];
+    return f === F.MARBLE || f === F.CHECKER ? () => Math.random() < .5 ? 'marbleW' : 'marbleB' : () => Math.random() < .78 ? 'slab' : 'stone'; })();
+  const roofKind = () => { const r = Math.random(); return r < .42 ? 'slate' : r < .74 ? 'stone' : r < .9 ? 'plaster' : 'beam'; };
+  const piece = (kind, extra) => ({ kind, s: kind === 'beam' ? Math.max(5, SIZES()) : SIZES(), seed: Math.random() * 8 | 0, spin: Math.random() * 6, stone: true, ...extra });
   function paintCrater(x, y) {
     const [sx, sy] = toScreen(x, y, 0), cx = Math.round(sx), cy = Math.round(sy - WORLD.heightAt(x, y)), g = WORLD.debris || WORLD.blood;
     const fillJagged = (rx, ry, col, jag) => {
@@ -120,7 +186,7 @@ export function createIntro(env) {
     }
     for (let i = 0; i < 45; i++) {
       const a = i / 45 * Math.PI * 2 + (i % 3) * .12, r = 20 + (i % 6) * 7.5;
-      paintRubble(x + Math.cos(a) * r, y + Math.sin(a) * r, STONE[i % STONE.length], i % 5 === 0 ? 10 : i % 3 === 0 ? 8 : i % 2 ? 6 : 4, i);
+      paintRubble(x + Math.cos(a) * r, y + Math.sin(a) * r, floorKind(), i % 7 === 0 ? 10 : i % 3 === 0 ? 7 : i % 2 ? 5 : 3, i, i);
     }
   }
   function addDust(x, y, z, n, spMin, spMax, vzMin, vzMax) {
@@ -151,12 +217,8 @@ export function createIntro(env) {
     }
     for (let n = 0; n < 220; n++) {
       const sp = 80 + Math.random() * 340, a = Math.random() * Math.PI * 2;
-      shards.push({
-        x: x + (Math.random() - .5) * 28, y: y + (Math.random() - .5) * 28, z: 4,
-        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: 150 + Math.random() * 270,
-        col: STONE[Math.random() * STONE.length | 0], s: Math.random() < .18 ? 10 : Math.random() < .42 ? 8 : Math.random() < .72 ? 6 : 4,
-        spin: Math.random() * 6, stone: true,
-      });
+      shards.push(piece(floorKind(), { x: x + (Math.random() - .5) * 28, y: y + (Math.random() - .5) * 28, z: 4,
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: 150 + Math.random() * 270 }));
     }
   }
   function paintRoofRubble(x, y) {
@@ -164,10 +226,10 @@ export function createIntro(env) {
     st.roofPainted = true;
     const g = WORLD.debris || WORLD.blood;
     for (let i = 0; i < 140; i++) {
-      const a = i * 2.39996, r = 18 + Math.sqrt(i / 140) * 237;
+      const a = i * 2.39996 + Math.random() * .4, r = 18 + (i / 140) ** .8 * 237 * (.8 + Math.random() * .3);   // (thicker toward the middle)
       const rx = x + Math.cos(a) * r, ry = y + Math.sin(a) * r;
       if (WORLD.solidAt?.(rx, ry)) continue;
-      paintRubble(rx, ry, STONE[i % STONE.length], i % 5 === 0 ? 10 : i % 3 === 0 ? 8 : i % 2 ? 6 : 4, i);
+      const kind = roofKind(); paintRubble(rx, ry, kind, kind === 'beam' ? 8 : i % 9 === 0 ? 13 : i % 4 === 0 ? 10 : i % 2 ? 5 : 7, i, i);
       if (i % 3 === 0) {
         const [sx, sy] = toScreen(rx, ry, 0);
         g.fillStyle = 'rgba(20,16,18,.26)';
@@ -185,12 +247,8 @@ export function createIntro(env) {
     addDust(x, y, 210, 32, 25, 95, -90, 20);
     for (let n = 0; n < 220; n++) {
       const sp = 25 + Math.random() * 90, a = Math.random() * Math.PI * 2;
-      shards.push({
-        x: x + (Math.random() - .5) * 16 * C, y: y + (Math.random() - .42) * 14 * C, z: 220 + Math.random() * 140,
-        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: -90 + Math.random() * 80,
-        col: STONE[Math.random() * STONE.length | 0], s: Math.random() < .2 ? 10 : Math.random() < .45 ? 8 : Math.random() < .75 ? 6 : 4,
-        spin: Math.random() * 6, stone: true,
-      });
+      shards.push(piece(roofKind(), { x: x + (Math.random() - .5) * 16 * C, y: y + (Math.random() - .42) * 14 * C, z: 220 + Math.random() * 140,
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: -90 + Math.random() * 80 }));
     }
   }
   function dropItems() {
@@ -220,7 +278,7 @@ export function createIntro(env) {
     addDust(fx - 40, fy + 20, 2, 16, 25, 80, 10, 45);
     for (let n = 0; n < 26; n++) { const a = Math.random() * Math.PI * 2, sp = 30 + Math.random() * 110;   // splinters
       shards.push({ x: fx - 60 + Math.random() * 50, y: fy + 10 + Math.random() * 30, z: 3, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: 60 + Math.random() * 110,
-        col: [[110, 72, 44], [86, 55, 34], [206, 168, 116]][n % 3], s: Math.random() < .3 ? 4 : 3, spin: Math.random() * 6, stone: true }); }
+        kind: 'beam', s: Math.random() < .3 ? 4 : 3, seed: n & 7, spin: Math.random() * 6, stone: true }); }
   }
   function drawPiece(g, ox, oy) {
     const P = pieceCanvas(), t = st.piece.t, h = WORLD.heightAt(fx, fy + 4), fall = Math.max(0, PIECE.nailZ - PIECE.foot);
@@ -337,7 +395,7 @@ export function createIntro(env) {
               const sp = 60 + Math.random() * 180, a = Math.random() * Math.PI * 2;
               shards.push({ x: dx0 + (Math.random() - .5) * 20, y: dy0 + (Math.random() - .5) * 20, z: 3,
                 vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: 80 + Math.random() * 130,
-                col: STONE[Math.random() * STONE.length | 0], s: Math.random() < .4 ? 5 : 3, spin: Math.random() * 6, stone: true });
+                kind: floorKind(), s: Math.random() < .4 ? 5 : 3, seed: Math.random() * 8 | 0, spin: Math.random() * 6, stone: true });
             }
           }
           const u = Math.min(1, (D.leaving - .5) / 1.65);
@@ -382,7 +440,7 @@ export function createIntro(env) {
     for (const s of shards) {
       s.vz -= 520 * adt; s.x += s.vx * adt; s.y += s.vy * adt; s.z += s.vz * adt; s.vx *= .995; s.vy *= .995; s.spin += adt * 14;
       if (s.z <= 0) {
-        if (s.stone) paintRubble(s.x, s.y, s.col, s.s, Math.floor(s.spin) & 3);
+        if (s.stone) paintRubble(s.x, s.y, s.kind, s.s, s.seed, Math.floor(s.spin) & 2);   // (lying flat, never on its edge)
         else { const [sx, sy] = toScreen(s.x, s.y, 0), g = WORLD.debris || WORLD.blood; g.fillStyle = `rgb(${s.col})`; g.fillRect(Math.round(sx), Math.round(sy - WORLD.heightAt(s.x, s.y)), s.s > 4 ? 2 : 1, 1); }
         s.dead = 1;
       }
@@ -486,12 +544,12 @@ export function createIntro(env) {
     for (const s of shards) {
       const [sx, sy] = toScreen(s.x, s.y, s.z);
       if (s.stone) {
-        if (s.s >= 6) {
-          const [gx, gy] = toScreen(s.x, s.y, 0);
-          g.fillStyle = 'rgba(0,0,0,.32)';
-          g.fillRect(Math.round(gx + ox - 3), Math.round(gy + oy - WORLD.heightAt(s.x, s.y) - 1), 6, 3);
+        if (s.s >= 5) {                                                                  // its shadow on the floor below
+          const [gx, gy] = toScreen(s.x, s.y, 0), w = Math.max(3, s.s - 1);
+          g.fillStyle = 'rgba(0,0,0,.3)';
+          g.fillRect(Math.round(gx + ox - w / 2), Math.round(gy + oy - WORLD.heightAt(s.x, s.y) - 1), w, 2);
         }
-        drawRock(g, Math.round(sx + ox), Math.round(sy + oy), s.col, s.s, Math.floor(s.spin) & 3, false);
+        drawChunk(g, Math.round(sx + ox), Math.round(sy + oy), s.kind, s.s, s.seed, Math.floor(s.spin), false);
       } else { const glint = Math.sin(s.spin) > .7; g.fillStyle = glint ? '#fff4e0' : `rgb(${s.col})`; g.fillRect(Math.round(sx + ox), Math.round(sy + oy), s.s, Math.sin(s.spin) > 0 ? s.s : 1); }
     }
     for (const e of embers) {

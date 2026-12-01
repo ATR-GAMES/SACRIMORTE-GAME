@@ -10,11 +10,11 @@
 // - collision: circles against the solid cells.
 // Screen space here is the map's own (no camera): corner (i, j) of a cell sits at (20(i−j), GY(i+j)) — see src/view.js.
 // Interior walls in front of the room the priest is in are cut down to a stub, the way Diablo shows a room.
-import { CELL, F, B, OUTDOOR } from './cathedral.js?v=b6f8145';
-import { PROPS, propCell, propLights, propFlames, renderShapes, footprint, propHeight, statueKind, propFromAbove, ramp, shade } from './props.js?v=b6f8145';
-import { buildExterior, BUTTRESSES } from './exterior.js?v=b6f8145';
-import { floraArt } from './flora.js?v=b6f8145';
-import { GY, DH, V, K, ZS, STEP_PX, VAULT, toScreen, fadeUp, thinUp } from './view.js?v=b6f8145';
+import { CELL, F, B, OUTDOOR } from './cathedral.js?v=1ae33f8';
+import { PROPS, propCell, propLights, propFlames, renderShapes, footprint, propHeight, statueKind, propFromAbove, ramp, shade } from './props.js?v=1ae33f8';
+import { buildExterior, BUTTRESSES } from './exterior.js?v=1ae33f8';
+import { floraArt } from './flora.js?v=1ae33f8';
+import { GY, DH, V, K, ZS, STEP_PX, VAULT, toScreen, fadeUp, thinUp } from './view.js?v=1ae33f8';
 
 const CS = 256;
 const hash = (a, b, c = 0) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1440662683); h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
