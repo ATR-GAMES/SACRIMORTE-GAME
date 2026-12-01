@@ -1,20 +1,20 @@
 // The priest in the Cathedral of Our Lady of the Souls (src/cathedral.js), against the demon's ten, with health, stamina, five weapons, the
 // roll, prayer and the crucifix, and a great deal of blood. Plus a gallery of every animation in all eight facings.
-import { ANIMS, bake, animsFor, animInfo, OX, OY, CINE, bakeCine, P_ } from './priest.js?v=a6d0362';
-import { bakeFig } from './fig.js?v=a6d0362';
-import { WEAPONS, WEAPON_IDS } from './weapons.js?v=a6d0362';
-import { toScreen } from './raster.js?v=a6d0362';
-import { ENEMIES, ENEMY_IDS, ENEMY_ANIMS, bakeEnemy, bakeFaithful, bakeDemon, DEMON, FAITHFUL } from './enemies.js?v=a6d0362';
-import { createIntro } from './intro.js?v=a6d0362';
-import { Sheet, loadPacked } from './atlas.js?v=a6d0362';
-import { initTouch } from './touch.js?v=a6d0362';
-import { initGamepad } from './gamepad.js?v=a6d0362';
-import { MOBILE, PERF } from './device.js?v=a6d0362';
-import * as SFX from './sfx.js?v=a6d0362';
-import { K as GK, V as GV } from './view.js?v=a6d0362';
-import { build as buildCathedral, CELL } from './cathedral.js?v=a6d0362';
-import { makeWorld } from './world.js?v=a6d0362';
-import { createMap } from './map.js?v=a6d0362';
+import { ANIMS, bake, animsFor, animInfo, OX, OY, CINE, bakeCine, P_ } from './priest.js?v=b6f8145';
+import { bakeFig } from './fig.js?v=b6f8145';
+import { WEAPONS, WEAPON_IDS } from './weapons.js?v=b6f8145';
+import { toScreen } from './raster.js?v=b6f8145';
+import { ENEMIES, ENEMY_IDS, ENEMY_ANIMS, bakeEnemy, bakeFaithful, bakeDemon, DEMON, FAITHFUL } from './enemies.js?v=b6f8145';
+import { createIntro } from './intro.js?v=b6f8145';
+import { Sheet, loadPacked } from './atlas.js?v=b6f8145';
+import { initTouch } from './touch.js?v=b6f8145';
+import { initGamepad } from './gamepad.js?v=b6f8145';
+import { MOBILE, PERF } from './device.js?v=b6f8145';
+import * as SFX from './sfx.js?v=b6f8145';
+import { K as GK, V as GV } from './view.js?v=b6f8145';
+import { build as buildCathedral, CELL } from './cathedral.js?v=b6f8145';
+import { makeWorld } from './world.js?v=b6f8145';
+import { createMap } from './map.js?v=b6f8145';
 
 // The map, and what draws it and keeps everyone out of its walls.
 // Statues are the game's own figures carved in pale stone: 0 a saint holding up the cross, 1 a hooded virgin, 2 a kneeling
@@ -71,7 +71,7 @@ function statue(kind, k = 1) {
   }
   return statues[id] = c;
 }
-const MAP = buildCathedral(), WORLD = makeWorld(MAP, { statue, lowFx: MOBILE }), CHART = createMap(MAP, n => WORLD.doorOpen(n), (w, h) => WORLD.diorama(w, h));
+const MAP = buildCathedral(), WORLD = makeWorld(MAP, { statue, lowFx: MOBILE }), CHART = createMap(MAP, n => WORLD.doorOpen(n), (w, h) => WORLD.plan(w, h), () => WORLD.outside());
 
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 // ?clip: for recording clips (tools/clips.mjs): no health, stamina or enemy bars on screen.

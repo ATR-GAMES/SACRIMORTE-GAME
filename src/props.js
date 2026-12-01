@@ -10,7 +10,7 @@
 // A thing several cells wide is drawn cell by cell (each cell a sprite sorted with the characters).
 // Rotation: 0 as defined (the front looks south, +y), 1 front west, 2 front north, 3 front east.
 
-import { GY, DH, ZS, thinUp } from './view.js?v=a6d0362';
+import { GY, DH, ZS, thinUp } from './view.js?v=b6f8145';
 
 const clamp8 = v => v < 0 ? 0 : v > 255 ? 255 : v | 0;
 const hash = (a, b, c = 0) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1440662683); h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
@@ -350,6 +350,43 @@ function turned(type, rot) {
   return { shapes, lights };
 }
 export const propLights = (type, rot) => turned(type, rot).lights;
+// A thing seen from straight above (for the map), R pixels a cell: at each pixel the highest of its shapes, in its
+// material's colours, lit from the upper left, outlined where it meets the air. → { c: canvas, top: its height (px) }.
+export function propFromAbove(type, rot, seed, R) {
+  const [fw, fh] = footprint(type, rot), w = Math.max(1, Math.round(fw * R)), h = Math.max(1, Math.round(fh * R)), S = turned(type, rot).shapes;
+  const zb = new Float32Array(w * h).fill(-1), mb = new Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const fx = (x + .5) / R, fy = (y + .5) / R; let best = -1, m = null;
+    for (const s of S) {
+      let top;
+      if (s[0] === 'C') { const [, cx, cy, r, z0, z1, , r1] = s, d = Math.hypot(fx - cx, fy - cy), rr = Math.max(r, r1, .5 / R); if (d > rr) continue;
+        top = r1 >= r || d <= r1 ? z1 : z0 + (z1 - z0) * (r - d) / (r - r1); }
+      else { if (fx < s[0] || fx > s[3] || fy < s[1] || fy > s[4]) continue; top = s[5]; }
+      if (top > best) { best = top; m = s[6]; }
+    }
+    zb[y * w + x] = best; mb[y * w + x] = m;
+  }
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), im = g.createImageData(w, h), d = im.data;
+  const Z = (x, y) => x < 0 || y < 0 || x >= w || y >= h ? -1 : zb[y * w + x];
+  let top = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const n = y * w + x, z = zb[n]; if (z < 0) continue; top = Math.max(top, z);
+    const M = MAT[mb[n]] || MAT.stone, U = (x + .5) / R * 40, V = (y + .5) / R * 40; let col;
+    if (M.emit) col = M.emit('T', U, V, seed);
+    else {
+      const nw = Z(x - 1, y - 1), se = Z(x + 1, y + 1);
+      let v = .86 + Math.min(.24, z * .004);
+      if (nw > z + 1.5) v -= .26; else if (nw < z - 1.5) v += .14;          // under a taller part / its lit edge
+      if (se < z - 1.5) v -= .1;
+      const t = M.tex ? M.tex('T', U, V, seed) : 1;
+      if (t && typeof t === 'object') col = t.c; else { v *= t; col = shade(M.r, v, x, y); }
+      if (!type.startsWith('rug') && (Z(x - 1, y) < 0 || Z(x + 1, y) < 0 || Z(x, y - 1) < 0 || Z(x, y + 1) < 0)) col = M.r[0];
+    }
+    const o = n * 4; d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255;
+  }
+  g.putImageData(im, 0, 0);
+  return { c, top };
+}
 // Where its flames are ([x, y, z] in its footprint, z in pixels), for the glow drawn round each.
 export const propFlames = (type, rot) => turned(type, rot).shapes.filter(s => s[s[0] === 'C' ? 6 : 6] === 'flame').map(s => s[0] === 'C' ? [s[1], s[2], s[5]] : [(s[0] + s[3]) / 2, (s[1] + s[4]) / 2, s[5]]);
 const zTop = s => s[0] === 'C' ? s[5] : s[5];

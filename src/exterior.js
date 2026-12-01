@@ -5,7 +5,7 @@
 // Anything above the eaves seen at the same pixel as anything below them is always the nearer of the two, so the one
 // big sprite is simply drawn last, over the rest.
 // Coordinates: x, y in cells as the cathedral is laid out (src/cathedral.js), z in pixels of height on screen.
-import { GY } from './view.js?v=a6d0362';
+import { GY } from './view.js?v=b6f8145';
 
 const hash = (a, b, c = 0) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1440662683); h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
 const WG = [[150, 70, 210], [190, 86, 210], [118, 60, 190], [226, 80, 108], [250, 190, 90], [86, 104, 216]];
@@ -68,7 +68,7 @@ export const BUTTRESSES = [
   [false, 75, 36.5], [false, 75, 53.5],                                      // the west front, either side of the porch
   [false, 76, 25.2], [false, 76, 65.2], [true, 66, 70.5],                    // the towers' outer corners
 ];
-export function buildExterior({ O, E, G, PXC, CELL, V }) {
+export function buildExterior({ O, E, G, PXC, CELL, V, facesOnly = false }) {
   const NE = E + 120;                                       // the eaves of the nave (its clerestory above the wings)
   const TE = E + 250;                                       // the top of the towers' belfry stage
   const big = [], objects = [], lights = [], flames = [], solids = [];
@@ -200,7 +200,8 @@ export function buildExterior({ O, E, G, PXC, CELL, V }) {
   for (const x of [41.5, 48.5]) { light(x, 77.2, G + 70, [255, 168, 86], 54, x); }
   solids.push([41 + O, 75 + O], [42 + O, 75 + O], [47 + O, 75 + O], [48 + O, 75 + O]);
 
-  // ---- drawn
+  // ---- drawn (or only its faces, for the map to draw from above)
+  if (facesOnly) return { faces: [...big, ...objects.flatMap(o => o.faces)], paint };
   const out = [];
   for (const o of objects) { const r = raster(o.faces); if (r) { r.d = Math.max(...o.faces.flatMap(f => f.v.map(p => p[0] + p[1]))) * CELL; out.push(r); } }
   const B = raster(big); if (B) { B.d = Infinity; B.big = true; out.push(B); }

@@ -10,11 +10,11 @@
 // - collision: circles against the solid cells.
 // Screen space here is the map's own (no camera): corner (i, j) of a cell sits at (20(i−j), GY(i+j)) — see src/view.js.
 // Interior walls in front of the room the priest is in are cut down to a stub, the way Diablo shows a room.
-import { CELL, F, B, OUTDOOR } from './cathedral.js?v=a6d0362';
-import { PROPS, propCell, propLights, propFlames, renderShapes, footprint, propHeight, statueKind } from './props.js?v=a6d0362';
-import { buildExterior, BUTTRESSES } from './exterior.js?v=a6d0362';
-import { floraArt } from './flora.js?v=a6d0362';
-import { GY, DH, V, K, ZS, STEP_PX, VAULT, toScreen, fadeUp, thinUp } from './view.js?v=a6d0362';
+import { CELL, F, B, OUTDOOR } from './cathedral.js?v=b6f8145';
+import { PROPS, propCell, propLights, propFlames, renderShapes, footprint, propHeight, statueKind, propFromAbove, ramp, shade } from './props.js?v=b6f8145';
+import { buildExterior, BUTTRESSES } from './exterior.js?v=b6f8145';
+import { floraArt } from './flora.js?v=b6f8145';
+import { GY, DH, V, K, ZS, STEP_PX, VAULT, toScreen, fadeUp, thinUp } from './view.js?v=b6f8145';
 
 const CS = 256;
 const hash = (a, b, c = 0) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1440662683); h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
@@ -2016,6 +2016,164 @@ roomLow = new Int16Array(rooms).fill(32767); for (let k = 0; k < W * Hh; k++) if
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-in'; g.drawImage(mask, 0, 0); g.globalCompositeOperation = 'source-over';
     return { canvas: c, map: (x, y) => { const [sx, sy] = toScr(x, y); return [(sx + ox) * sc, (sy - heightAt(x, y) + oy) * sc]; } };
   }
-  return { ledgeAt, supportAt, outside: () => cur >= 0 && openRoom[cur] === 1, hidden: () => hiddenNow, focus, shownAt, warmFloor, breakWindow, gust, diorama, drawFloor, debris, blood, clearBlood, blocks, lightUp, collide, addBar, solidAt, freeNear, prefetch, floorAt, doorNear, toggleDoor, doorOpen, doorMid, tick, heightAt, rooms: () => rooms,
+  // The whole grounds seen from straight above (the map), north up, fitted into maxW × maxH: the floors in their own
+  // patterns, the walls as slabs casting their shadow, the furniture from above, the trees as crowns of leaves, all
+  // under the night and its lamps. Painted at a few pixels a cell and enlarged, so it stays pixel art.
+  // → { canvas, map(x, y) → [px, py] on it }.
+  function plan(maxW, maxH) {
+    let i0 = 1e9, i1 = -1, j0 = 1e9, j1 = -1;
+    for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) { const k = j * W + i; if (!pFloor[k] && !M.block[k]) continue; i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j); }
+    const ni = i1 - i0 + 1, nj = j1 - j0 + 1, u = Math.min(maxW / ni, maxH / nj), R = Math.max(6, Math.min(14, Math.round(u)));
+    const [c, g] = canvas(ni * R, nj * R), px = [0, 0, 0];
+    // the floor, pixel by pixel
+    const im = g.createImageData(c.width, c.height), d = im.data;
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+      const fi = i0 + (x + .5) / R, fj = j0 + (y + .5) / R, i = Math.floor(fi), j = Math.floor(fj), k = j * W + i, t = pFloor[k]; if (!t) continue;
+      floorColor(M, t, i, j, fi - i, fj - j, x, y, px); const o = (y * c.width + x) * 4; d[o] = px[0]; d[o + 1] = px[1]; d[o + 2] = px[2]; d[o + 3] = 255;
+    }
+    g.putImageData(im, 0, 0);
+    const X = i => (i - i0) * R, Y = j => (j - j0) * R;
+    // the walls: on the map each takes its whole cell, so runs and corners join with no gap and nothing of the ground
+    // under them shows; the low walls (balustrades) keep to their strip of the cell (S 1, N 2, E 4, W 8)
+    const wallish = b => b === B.WALL || b === B.DOOR || b === B.GREAT || b === B.LOW, strips = [];
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * W + i, b = M.block[k]; if (!wallish(b) && b !== B.COLUMN) continue;
+      const T = Math.max(.42, 3.2 / R), s = slab[k], low = b === B.LOW, add = (a0, b0, a1, b1) => strips.push([i + a0, j + b0, i + a1, j + b1, b, low]);
+      if (b === B.COLUMN) { add(.2, .2, .8, .8); continue; }
+      if (!low || !s) { add(0, 0, 1, 1); continue; }
+      if (s & 1) add(0, 1 - T, 1, 1); if (s & 2) add(0, 0, 1, T); if (s & 4) add(1 - T, 0, 1, 1); if (s & 8) add(0, 0, T, 1); }
+    const rect = (a, b, c2, d2, off = 0) => g.fillRect(Math.round(X(a) + off), Math.round(Y(b) + off), Math.round(X(c2) + off) - Math.round(X(a) + off), Math.round(Y(d2) + off) - Math.round(Y(b) + off));
+    // the furniture, from above (the trees and plants apart)
+    const things = [], crowns = [];
+    for (const P of M.props) { if (P.y < j0 || P.y > j1 || P.x < i0 || P.x > i1) continue;
+      if (PROPS[P.type]?.flora) crowns.push(P); else things.push({ P, ...propFromAbove(P.type, P.rot, P.seed, R) }); }
+    // shadows, toward the lower right
+    g.fillStyle = 'rgba(6,2,12,.5)';
+    for (const s of strips) rect(s[0], s[1], s[2], s[3], R * (s[5] ? .2 : s[4] === B.COLUMN ? .3 : .45));
+    const [sil, sg] = canvas(8, 8);
+    const shadowOf = (img, x, y, off) => { sil.width = img.width; sil.height = img.height; sg.drawImage(img, 0, 0); sg.globalCompositeOperation = 'source-in'; sg.fillStyle = 'rgba(6,2,12,.4)'; sg.fillRect(0, 0, sil.width, sil.height); sg.globalCompositeOperation = 'source-over'; g.drawImage(sil, Math.round(x + off), Math.round(y + off)); };
+    for (const t of things) if (t.top > 3) shadowOf(t.c, X(t.P.x), Y(t.P.y), Math.min(R * .45, Math.max(1, t.top * R / 90)));
+    things.sort((a, b) => a.top - b.top).forEach(t => g.drawImage(t.c, X(t.P.x), Y(t.P.y)));
+    // the trees and plants: crowns of leaves painted pixel by pixel, a dark rim, their shadow on the ground
+    const LEAF = {
+      oak: [1.5, [50, 82, 46]], bigoak: [2.2, [44, 76, 42]], ancient: [2, [40, 66, 42]], irregular: [1.7, [56, 84, 44]], lowbranch: [1.5, [60, 88, 48]],
+      willow: [1.6, [66, 90, 52]], twisted: [1.3, [70, 76, 44]], pine: [1.25, [34, 66, 56], 1], pinesm: [.85, [38, 72, 58], 1], cypress: [.62, [30, 58, 42]],
+      ornamental: [.95, [120, 54, 72]], bushs: [.42, [48, 78, 46]], bushm: [.6, [44, 74, 44]], bushl: [.85, [42, 72, 42]], scrub: [.5, [74, 76, 42]],
+      wildplant: [.42, [70, 98, 52]], roses: [.5, [46, 72, 44]], wildflowers: [.45, [58, 86, 48]], flowerbed: [.55, [50, 80, 46]], mossrock: [.45, [104, 96, 112]],
+    };
+    const FLOWERS = { roses: [[180, 36, 48], [214, 70, 80]], wildflowers: [[220, 214, 236], [170, 120, 200], [226, 196, 96]], flowerbed: [[200, 60, 80], [226, 196, 96], [220, 214, 236]], ornamental: [[200, 120, 150]] };
+    const draws = [];
+    for (const P of crowns) {
+      const cx = (P.x + .5 - i0) * R, cy = (P.y + .5 - j0) * R, sd = P.seed || 0;
+      if (P.type === 'dead') {                                                       // bare branches
+        draws.push(() => { g.fillStyle = 'rgb(84,64,52)'; const n = 5 + (sd % 3);
+          for (let b = 0; b < n; b++) { const a = b / n * 6.283 + hash(sd, b) * .8, L = R * (.9 + hash(sd, b, 2) * .6);
+            for (let s = 0; s < L; s++) { const bend = Math.sin(s / L * 2 + b) * .3; g.fillRect(Math.round(cx + Math.cos(a + bend) * s), Math.round(cy + Math.sin(a + bend) * s), 1, 1);
+              if (s > L * .5 && s % 3 === 0) g.fillRect(Math.round(cx + Math.cos(a + bend + .6) * (s * .8)), Math.round(cy + Math.sin(a + bend + .6) * (s * .8)), 1, 1); } } });
+        continue; }
+      const [r0, base, spiky] = LEAF[P.type] || [.5, [48, 78, 46]], rc = r0 * (.9 + hash(sd, 4) * .2) * R, pal = ramp(base, 6, [210, 236, 170]), n = Math.ceil(rc * 1.35) + 1;
+      const [cc, cg] = canvas(n * 2, n * 2), ci = cg.createImageData(n * 2, n * 2), cd = ci.data, inside = new Uint8Array(n * n * 4);
+      const edge = (dx, dy) => { const a = Math.atan2(dy, dx); return rc * (spiky ? .76 + .3 * Math.abs(Math.sin(a * 7 + sd)) * (.6 + .4 * vnoise(a * 3, 0, sd)) : .78 + .32 * vnoise(Math.cos(a) * 2.2 + 5, Math.sin(a) * 2.2 + 5, sd)); };
+      for (let y = 0; y < n * 2; y++) for (let x = 0; x < n * 2; x++) { const dx = x + .5 - n, dy = y + .5 - n; if (Math.hypot(dx, dy) < edge(dx, dy)) inside[y * n * 2 + x] = 1; }
+      const In = (x, y) => x >= 0 && y >= 0 && x < n * 2 && y < n * 2 && inside[y * n * 2 + x];
+      const fl = FLOWERS[P.type];
+      for (let y = 0; y < n * 2; y++) for (let x = 0; x < n * 2; x++) { if (!In(x, y)) continue;
+        const dx = (x + .5 - n) / rc, dy = (y + .5 - n) / rc, cl = vnoise(x * 4 / R + sd, y * 4 / R, sd + 1);
+        let v = .82 - (dx + dy) * .3 + (cl - .5) * .7 + (1 - Math.hypot(dx, dy)) * .18, col;
+        if (!In(x + 1, y + 1) || !In(x + 2, y + 2)) v -= .22;                         // the lower right of each lump in shade
+        col = shade(pal, v, x, y, .9);
+        if (!In(x - 1, y) || !In(x + 1, y) || !In(x, y - 1) || !In(x, y + 1)) col = [16, 26, 20];
+        else if (fl && hash(x + sd * 7, y, 5) < .09) col = fl[Math.floor(hash(x, y, sd) * fl.length)];
+        const o = (y * n * 2 + x) * 4; cd[o] = col[0]; cd[o + 1] = col[1]; cd[o + 2] = col[2]; cd[o + 3] = 255; }
+      cg.putImageData(ci, 0, 0);
+      const off = Math.max(1, Math.round(rc * (r0 > 1 ? .45 : .25)));
+      draws.push({ sh: () => shadowOf(cc, cx - n, cy - n, off), d: () => g.drawImage(cc, Math.round(cx - n), Math.round(cy - n)), r: r0 });
+    }
+    for (const f of draws) if (f.sh) f.sh();
+    draws.sort((a, b) => (a.r || 0) - (b.r || 0)).forEach(f => f.d ? f.d() : f());
+    // walls on top of everything (taller than the trees): stone, a lit edge, a dark outline only where a run ends, so
+    // each run of wall reads as one
+    const WC = { [B.WALL]: [[20, 14, 26], [132, 120, 146], [178, 166, 192]], [B.LOW]: [[30, 24, 36], [140, 130, 150], [176, 166, 186]], [B.DOOR]: [[30, 16, 12], [122, 78, 44], [160, 110, 64]],
+      [B.GREAT]: [[20, 18, 44], [96, 102, 176], [150, 160, 222]], [B.COLUMN]: [[20, 14, 26], [138, 126, 152], [180, 168, 194]] };
+    const whole = (i, j) => { if (i < 0 || j < 0 || i >= W || j >= Hh) return false; const b = M.block[j * W + i]; return wallish(b) && (b !== B.LOW || !slab[j * W + i]); };
+    for (const s of strips) { const [dk, mid, lt] = WC[s[4]].map(v => `rgb(${v})`);
+      g.fillStyle = dk; rect(s[0], s[1], s[2], s[3]);
+      const x0 = Math.round(X(s[0])), y0 = Math.round(Y(s[1])), x1 = Math.round(X(s[2])), y1 = Math.round(Y(s[3]));
+      const full = s[2] - s[0] === 1 && s[3] - s[1] === 1 && s[4] !== B.COLUMN, ci = s[0], cj = s[1];
+      const oW = full && whole(ci - 1, cj), oE = full && whole(ci + 1, cj), oN = full && whole(ci, cj - 1), oS = full && whole(ci, cj + 1);   // (joined to the next cell)
+      const a0 = x0 + (oW ? 0 : 1), a1 = x1 - (oE ? 0 : 1), b0 = y0 + (oN ? 0 : 1), b1 = y1 - (oS ? 0 : 1);
+      if (a1 - a0 > 0 && b1 - b0 > 0) { g.fillStyle = mid; g.fillRect(a0, b0, a1 - a0, b1 - b0); g.fillStyle = lt; if (!oN) g.fillRect(a0, b0, a1 - a0, 1); if (!oW) g.fillRect(a0, b0, 1, b1 - b0); }
+      else { g.fillStyle = mid; g.fillRect(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0)); } }
+    // night over it all, the lamps and candles warming their pools
+    const [mask, mg] = canvas(c.width, c.height); mg.drawImage(c, 0, 0);
+    g.globalCompositeOperation = 'multiply'; g.fillStyle = 'rgb(150,136,176)'; g.fillRect(0, 0, c.width, c.height);
+    g.globalCompositeOperation = 'lighter';
+    for (const L of lights) { if (L.screen || L.x === undefined) continue; const x = (L.x / CELL - i0) * R, y = (L.y / CELL - j0) * R, r = Math.max(R * .8, L.r / 30 * R);
+      const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${L.col.map(v => v | 0)},.22)`); gr.addColorStop(1, `rgba(${L.col.map(v => v | 0)},0)`); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+    g.globalCompositeOperation = 'destination-in'; g.drawImage(mask, 0, 0); g.globalCompositeOperation = 'source-over';
+    // Inside and outside never show together: the church (its rooms, and the walls and doorways round them) as a mask,
+    // and its roof of slate, to lay over it when he is out in the open.
+    const inside = new Uint8Array(W * Hh);
+    for (let k = 0; k < W * Hh; k++) if (room[k] >= 0 && !openRoom[room[k]]) inside[k] = 1;
+    for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) { const k = j * W + i; if (inside[k] === 1 || room[k] >= 0) continue;
+      let near = false; for (let dj = -1; dj <= 1 && !near; dj++) for (let di = -1; di <= 1; di++) { const ii = i + di, jj = j + dj; if (ii >= 0 && jj >= 0 && ii < W && jj < Hh && inside[jj * W + ii] === 1) { near = true; break; } }
+      if (near) inside[k] = 2; }
+    const In = (i, j) => i >= 0 && j >= 0 && i < W && j < Hh && inside[j * W + i] > 0;
+    const [msk, kg] = canvas(c.width, c.height); kg.fillStyle = '#fff';
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (In(i, j)) kg.fillRect(X(i), Y(j), R, R);
+    // The roofs, from above: the church's own faces outside (src/exterior.js), each pixel the highest of them, lit by
+    // its slope from the upper left, the slates in courses along the eaves, a dark line where one level drops to
+    // another, and the shadows the higher parts cast on the lower.
+    const [roof, rg] = canvas(c.width, c.height), ri = rg.createImageData(c.width, c.height), rd = ri.data;
+    const covered = (x, y) => In(Math.floor(i0 + (x + .5) / R), Math.floor(j0 + (y + .5) / R));
+    const RW = c.width, RH = c.height, zt = new Float32Array(RW * RH).fill(-1e9), ft = new Int32Array(RW * RH).fill(-1);
+    const FX = buildExterior({ O: M.OX, E: 2 * STEP_PX + WALL_EXT, G: 2 * STEP_PX, PXC, CELL, V, facesOnly: true }).faces;
+    FX.forEach((f, fi) => { const v = f.v.map(p => [(p[0] - i0) * R, (p[1] - j0) * R, p[2]]);
+      for (let t = 1; t + 1 < v.length; t++) { const A = v[0], Bq = v[t], C = v[t + 1], det = (Bq[0] - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (Bq[1] - A[1]); if (Math.abs(det) < 1e-6) continue;   // (upright faces: nothing from above)
+        const x0 = Math.max(0, Math.floor(Math.min(A[0], Bq[0], C[0]))), x1 = Math.min(RW - 1, Math.ceil(Math.max(A[0], Bq[0], C[0]))), y0 = Math.max(0, Math.floor(Math.min(A[1], Bq[1], C[1]))), y1 = Math.min(RH - 1, Math.ceil(Math.max(A[1], Bq[1], C[1])));
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const qx = x + .5 - A[0], qy = y + .5 - A[1];
+          const b1 = (qx * (C[1] - A[1]) - (C[0] - A[0]) * qy) / det, b2 = ((Bq[0] - A[0]) * qy - qx * (Bq[1] - A[1])) / det, b0 = 1 - b1 - b2;
+          if (b0 < -1e-6 || b1 < -1e-6 || b2 < -1e-6) continue;
+          const z = b0 * A[2] + b1 * Bq[2] + b2 * C[2], n = y * RW + x; if (z > zt[n]) { zt[n] = z; ft[n] = fi; } } } });
+    const Zr = (x, y) => x < 0 || y < 0 || x >= RW || y >= RH ? -1e9 : zt[y * RW + x];
+    const pxH = PXC / R;                                                                   // height (px) for one pixel across
+    const Ld = [-.55, -.65, .52], Ll = Math.hypot(...Ld), L = Ld.map(v => v / Ll);       // the moon, high in the north-west
+    for (let y = 0; y < RH; y++) for (let x = 0; x < RW; x++) {
+      const n0 = y * RW + x, fi = ft[n0]; let col;
+      if (fi < 0) { if (!covered(x, y)) continue; col = [96, 86, 106]; }                    // (a wall top under no roof)
+      else {
+        const f = FX[fi], z = zt[n0], nn = f.n;
+        const wx = i0 + (x + .5) / R - M.OX, wy = j0 + (y + .5) / R - M.OX;
+        let lit = .92 + .5 * (nn[0] * L[0] + nn[1] * L[1] + nn[2] * L[2] - .45);
+        if (f.m === 'slate') {                                                              // slates in courses along the eaves, joints staggered
+          const flat = Math.hypot(f.n[0], f.n[1]) < .05, hz = (z - f.bot) / pxH / R;
+          const along = Math.abs(f.n[0]) >= Math.abs(f.n[1]) ? wy : wx, cr = flat ? wy * 3 : hz * 3.2, course = Math.floor(cr), jx = along * 3 + (course & 1) * .5, joint = Math.floor(jx);
+          col = [74, 62, 96].map(v => v * (.84 + hash(joint, course, 3) * .24));
+          if (frac(cr) < 1.2 * 3.2 / R / 1.6) col = [40, 32, 54]; else if (frac(jx) < 3 / R) col = col.map(v => v * .72);
+          const dc = f.deco && f.deco(wx, wy, z); if (dc) col = dc;
+        } else if (f.m === 'stone') col = [116, 104, 124].map(v => v * (.93 + hash(Math.floor(wx * 3), Math.floor(wy * 3), 1) * .1));
+        else if (f.m === 'trim') col = [158, 144, 162].map(v => v * (.94 + hash(Math.floor(wx * 4), Math.floor(wy * 4), 2) * .1));
+        else if (f.m === 'gold') { col = [226, 188, 104]; lit = 1; }
+        else if (f.m === 'lantern') { col = [255, 214, 140]; lit = 1; }
+        else col = f.m === 'iron' ? [52, 46, 60] : [24, 18, 30];
+        // the shadow of whatever stands higher toward the moon
+        let sh = 1; const sx = L[0] / Math.hypot(L[0], L[1]), sy = L[1] / Math.hypot(L[0], L[1]), rise = L[2] / Math.hypot(L[0], L[1]) * pxH * .9;
+        for (let s = 1; s < R * 7; s++) { const h = Zr(Math.round(x + sx * s), Math.round(y + sy * s)); if (h > z + s * rise) { sh = .58; break; } if (h < -1e8 && s > R) break; }
+        col = col.map(v => v * lit * sh);
+        // a dark line where the roof drops to a lower one (or to the ground)
+        const drop = (a, b) => a >= 0 && b >= 0 && a < RW && b < RH && ft[b * RW + a] !== fi ? z - zt[b * RW + a] : 0;
+        if (Math.max(drop(x + 1, y), drop(x - 1, y), drop(x, y + 1), drop(x, y - 1)) > pxH * 1.5) col = [16, 12, 22];
+      }
+      const o = n0 * 4; rd[o] = clamp8(col[0]); rd[o + 1] = clamp8(col[1]); rd[o + 2] = clamp8(col[2]); rd[o + 3] = 255;
+    }
+    rg.putImageData(ri, 0, 0);
+    { const [s2, s2g] = canvas(c.width, c.height); s2g.drawImage(roof, 0, 0); s2g.globalCompositeOperation = 'source-in'; s2g.fillStyle = 'rgba(6,2,12,.5)'; s2g.fillRect(0, 0, c.width, c.height);   // its shadow on the ground
+      rg.globalCompositeOperation = 'destination-over'; rg.drawImage(s2, Math.round(R * 1.2), Math.round(R * 1.4)); rg.globalCompositeOperation = 'source-over'; }
+    // enlarged to fit, pixel by pixel
+    const big = src => { const [o, og] = canvas(Math.round(ni * u), Math.round(nj * u)); og.imageSmoothingEnabled = false; og.drawImage(src, 0, 0, o.width, o.height); return o; };
+    const out = big(c), U = out.width / ni;
+    return { canvas: out, roof: big(roof), inMask: big(msk), map: (x, y) => [(x / CELL - i0) * U, (y / CELL - j0) * U],
+      indoorAt: (i, j) => In(i, j) };
+  }
+  return { ledgeAt, supportAt, outside: () => cur >= 0 && openRoom[cur] === 1, hidden: () => hiddenNow, focus, shownAt, warmFloor, breakWindow, gust, diorama, plan, drawFloor, debris, blood, clearBlood, blocks, lightUp, collide, addBar, solidAt, freeNear, prefetch, floorAt, doorNear, toggleDoor, doorOpen, doorMid, tick, heightAt, rooms: () => rooms,
     _debug: { sprite: (i, j, cut) => sprite(M.block[j * W + i], i, j, j * W + i, cut), feat: (i, j) => wFeat[j * W + i], face: (i, j) => wFace[j * W + i] } };
 }

@@ -1,9 +1,9 @@
-// The map (M): the whole cathedral as a lit model, over the frozen world, drawn by the game's own world (`model`):
-// every wall that stands in front of a room cut down, so each room shows inside with its furniture and candles. The
-// places are named, and he is the red mark, pointing where he faces. Unexplored parts can be kept dark (SHOW_ALL).
+// The map (M): the whole cathedral and its grounds seen from straight above, north up, over the frozen world, drawn by
+// the game's own world (`model`, WORLD.plan): floors, walls, furniture and trees from above, under the night and its
+// lamps. The places are named, and he is the red mark, pointing where he faces. Unexplored parts can be kept dark (SHOW_ALL).
 // (The flat ink plan it used to be is still here, drawBase, unused.)
 // Drawn on a canvas of its own at the screen's full resolution, so lines and letters stay crisp.
-import { F, B, CELL } from './cathedral.js?v=a6d0362';
+import { F, B, CELL } from './cathedral.js?v=b6f8145';
 
 const FLOOR = {
   [F.STONE]: [72, 66, 66], [F.AISLE]: [64, 58, 62], [F.CARPET]: [98, 26, 30], [F.MARBLE]: [94, 88, 86], [F.MOSAIC]: [104, 82, 50],
@@ -12,7 +12,7 @@ const FLOOR = {
 };
 const INK = '#d8c8a6', INK_DIM = '#8a7a68', RED = '#c8301e';
 
-export function createMap(M, doorOpen, model) {
+export function createMap(M, doorOpen, model, outside = () => true) {
   const W = M.W, H = M.H, seen = new Uint8Array(W * H), visited = new Set();
   const el = document.createElement('div'); el.id = 'map'; el.innerHTML = '<canvas></canvas>'; document.body.appendChild(el);
   const cv = el.querySelector('canvas'), g = cv.getContext('2d');
@@ -106,8 +106,12 @@ export function createMap(M, doorOpen, model) {
   }
   // The model: built once (a couple of seconds), again only if the screen changes size.
   let dio = null, dioKey = '', waiting = false;
-  function names(b, d) {
-    const boxes = [], seen = new Set(), zs = [...visited].sort((p, q) => (q.r[2] - q.r[0]) * (q.r[3] - q.r[1]) - (p.r[2] - p.r[0]) * (p.r[3] - p.r[1]));
+  // Is a place indoors? (most of its floor under the roof)
+  const indoor = z => { let a = 0, n = 0; const [x0, y0, x1, y1] = z.r;
+    for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) if (i >= 0 && j >= 0 && i < W && j < H && M.floor[j * W + i]) { n++; if (dio.indoorAt(i, j)) a++; }
+    return a * 2 > n; };
+  function names(b, d, out) {
+    const boxes = [], seen = new Set(), zs = [...visited].filter(z => indoor(z) !== out).sort((p, q) => (q.r[2] - q.r[0]) * (q.r[3] - q.r[1]) - (p.r[2] - p.r[0]) * (p.r[3] - p.r[1]));
     for (const z of zs) {
       if (seen.has(z.name)) continue; seen.add(z.name);
       const area = (z.r[2] - z.r[0]) * (z.r[3] - z.r[1]), [x, y] = dio.map((z.r[0] + z.r[2]) / 2 * CELL, (z.r[1] + z.r[3]) / 2 * CELL), size = Math.round((area > 250 ? 14 : 11) * d);
@@ -123,14 +127,20 @@ export function createMap(M, doorOpen, model) {
     dio = model(cv.width * .94, cv.height - top - bottom);
     dio.x = Math.round((cv.width - dio.canvas.width) / 2); dio.y = Math.round(top + (cv.height - top - bottom - dio.canvas.height) / 2);
     const m = dio.map; dio.map = (x, y) => { const [a, b] = m(x, y); return [a + dio.x, b + dio.y]; };
-    // what he hasn't seen stays dark, and the names
-    const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const b = c.getContext('2d');
-    b.drawImage(dio.canvas, dio.x, dio.y);
-    if (!SHOW_ALL) { b.fillStyle = '#0b080d';
-      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = j * W + i; if (!M.floor[k] || seen[k]) continue;
-        const p = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([a, bb]) => dio.map(a * CELL, bb * CELL)); b.beginPath(); p.forEach(([x, y], n) => n ? b.lineTo(x, y) : b.moveTo(x, y)); b.closePath(); b.fill(); } }
-    names(b, d);
-    dio.base = c; dirty = false;
+    // Two maps: from outside, the grounds and the church's roof; from inside, the church alone (never the other side).
+    // What he hasn't seen stays dark, and the names.
+    const view = out => {
+      const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const b = c.getContext('2d');
+      b.drawImage(dio.canvas, dio.x, dio.y);
+      if (out) b.drawImage(dio.roof, dio.x, dio.y);
+      else { b.globalCompositeOperation = 'destination-in'; b.drawImage(dio.inMask, dio.x, dio.y); b.globalCompositeOperation = 'source-over'; }
+      if (!SHOW_ALL) { b.fillStyle = '#0b080d';
+        for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = j * W + i; if (!M.floor[k] || seen[k] || out === dio.indoorAt(i, j)) continue;
+          const p = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([a, bb]) => dio.map(a * CELL, bb * CELL)); b.beginPath(); p.forEach(([x, y], n) => n ? b.lineTo(x, y) : b.moveTo(x, y)); b.closePath(); b.fill(); } }
+      names(b, d, out);
+      return c;
+    };
+    dio.outBase = view(true); dio.inBase = view(false); dirty = false;
   }
   function draw(px, py, k, name) {
     if (!open) return;
@@ -142,10 +152,9 @@ export function createMap(M, doorOpen, model) {
       waiting = false; dioKey = key; build();
     }
     g.clearRect(0, 0, cv.width, cv.height); g.fillStyle = 'rgba(8,3,5,.9)'; g.fillRect(0, 0, cv.width, cv.height);
-    g.drawImage(dio.base, 0, 0);
+    g.drawImage(outside() ? dio.outBase : dio.inBase, 0, 0);
     // him: a red arrow pointing the way he faces, pulsing
-    const [x, y] = dio.map(px, py), a = k * Math.PI / 4, dir = [Math.cos(a) - Math.sin(a), (Math.cos(a) + Math.sin(a)) * .75], dl = Math.hypot(...dir);
-    const fx = dir[0] / dl, fy = dir[1] / dl, s = 11 * d;
+    const [x, y] = dio.map(px, py), a = k * Math.PI / 4, fx = Math.cos(a), fy = Math.sin(a), s = 11 * d;   // (seen from above)
     g.fillStyle = `rgba(200,48,30,${.25 + .2 * Math.sin(t * 4)})`; g.beginPath(); g.arc(x, y, s * 1.6, 0, 7); g.fill();
     g.fillStyle = RED; g.strokeStyle = '#000'; g.lineWidth = d; g.beginPath();
     g.moveTo(x + fx * s, y + fy * s); g.lineTo(x - fx * s * .6 - fy * s * .6, y - fy * s * .6 + fx * s * .6); g.lineTo(x - fx * s * .25, y - fy * s * .25); g.lineTo(x - fx * s * .6 + fy * s * .6, y - fy * s * .6 - fx * s * .6); g.closePath(); g.fill(); g.stroke();
